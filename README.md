@@ -1,0 +1,38 @@
+# Live Live Clip Farming
+
+Aus einem laufenden Livestream entstehen kurze, abspielbare Videos. Wer einen guten Satz auf der Bühne sagt, soll den Clip schon in der Hand haben, während das Event noch läuft.
+
+## Demo beim AI Day · 30. November 2026
+
+Unser Test ist der eigene Zwei-Minuten-Pitch. Während wir sprechen, nimmt ein Laptop Bild und Ton auf. Einen prägnanten Satz sagen wir bewusst in der ersten Minute. So kann der erste Clip schon während der zweiten Minute entstehen. Erfolg heißt: Direkt nach dem letzten Satz drücken wir auf Play und das Publikum hört eine vollständige Aussage aus dem Pitch, den es gerade gesehen hat.
+
+| Zeit | Was das Publikum sieht |
+| --- | --- |
+| 0:00–0:20 | Ein kurzer, vorab geschnittener Clip mit B-Roll vom AI Day eröffnet den Pitch. Die Liveaufnahme läuft bereits. |
+| 0:20–1:00 | Wir erklären die Idee anhand einer konkreten Aussage, die sich als Clip eignet. |
+| 1:00–1:45 | Auf dem Bildschirm erscheint der neue Clip, sobald der Export fertig ist. |
+| 1:45–2:00 | Wir schließen den Pitch ab. Direkt danach spielen wir den Liveclip mit Ton. |
+
+## Technischer Aufbau für heute
+
+1. **Aufnahme.** Kamera und Mikrofon am Demo-Laptop aufnehmen und mit FFmpeg fortlaufend kurze Segmente speichern. Eine lokale Videodatei lässt sich für die Probe in Echtzeit durch denselben Ablauf schicken.
+2. **Auswahl.** Sprache mit Zeitstempeln transkribieren. Claude bekommt die letzten abgeschlossenen Sätze samt Zeitmarken und wählt eine für sich verständliche Passage von etwa 10–20 Sekunden. Wenn noch keine passt, wartet die Auswahl auf den nächsten Satz. Stumme B-Roll dient als vorbereiteter Einstieg.
+3. **Schnitt.** Start und Ende beziehen sich auf Sekunden seit Aufnahmebeginn. FFmpeg schneidet aus den gespeicherten Segmenten eine MP4 mit Ton. Bereits exportierte Passagen werden übersprungen, damit weitere Highlights entstehen können.
+4. **Wiedergabe.** Eine lokale Seite zeigt fertige Clips mit Titel und Play-Button. Als Rückfallebene kann die Regie die letzten 20 Sekunden manuell markieren und durch denselben Export schicken.
+
+## Aufgaben für parallele Sessions
+
+| Session | Zuständig für | Übergabe |
+| --- | --- | --- |
+| Aufnahme | Kamera, Mikrofon, Testdatei und Zeitbasis | Abspielbare Segmente mit Startzeit seit Aufnahmebeginn |
+| Highlight-Auswahl | Transkription und Claude-Aufruf | Pro Treffer ein Objekt mit `start_s`, `end_s` und `title` |
+| Schnitt und Wiedergabe | MP4-Export und lokale Vorschau | Ein Klick spielt den fertigen Clip mit Ton ab |
+| Regie und Integration | Event-B-Roll, Pitchtext, Probelauf und Zeitmessung | Ein kompletter Durchlauf auf dem Bühnen-Laptop |
+
+Eine kurze Markdown-Datei im Repository hält Demo-Ziel, Startbefehl und Übergabeformate für alle Sessions fest. Für Claude-Code-Sessions bietet sich `CLAUDE.md` an, für Codex `AGENTS.md`. Bei gemischter Nutzung pflegt das Team die Vereinbarungen an einer Stelle und verweist aus der zweiten Datei darauf. Jede Session arbeitet auf einem eigenen Branch.
+
+## Erster gemeinsamer Test
+
+Zuerst eine kurze Aufnahme mit gesprochenem Satz einspielen, den Zeitbereich von Hand vorgeben und den exportierten Clip auf dem Bühnen-Laptop abspielen. Danach die automatische Auswahl anschließen und denselben Test mit der Kamera wiederholen. Bei der Generalprobe die Zeit vom Ende der ausgewählten Aussage bis zur abspielbaren MP4 messen. Für den Fall eines Ausfalls bleibt ein Clip aus der Probe lokal bereit und wird als Probeaufnahme angekündigt.
+
+Die persönlichen API-Guthaben sind für Modelltests vorgesehen. Jede Person nutzt ihren eigenen Schlüssel lokal. Für den Bühnenlauf verwendet der Demo-Laptop einen vorher getesteten Schlüssel.
