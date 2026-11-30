@@ -13,6 +13,16 @@ Unser Test ist der eigene Zwei-Minuten-Pitch. Während wir sprechen, nimmt ein L
 | 1:00–1:45 | Auf dem Bildschirm erscheint der neue Clip, sobald der Export fertig ist. |
 | 1:45–2:00 | Wir schließen den Pitch ab. Direkt danach spielen wir den Liveclip mit Ton. |
 
+## Feedback direkt am Clip
+
+Unter jedem Vorschlag stehen ein Player, ein Textfeld und zwei Aktionen: **Freigeben und herunterladen** oder **Überarbeiten**. Beispiel für die Generalprobe: Der Clip beginnt mit „Ja, genau, also …“. Jemand aus dem Team schreibt: „So würde ich das nicht posten. Steig direkt mit der Frage ein. Behalte die Antwort bis zum Ende.“ Ein Klick auf **Überarbeiten** erzeugt Version 2. Beide Fassungen bleiben abspielbar, damit das Team den neuen Einstieg hören und entscheiden kann, welche Version es posten möchte.
+
+Das Textfeld hat eine Option **Auch für kommende Clips merken**. Eine einzelne Schnittkorrektur gilt für die aktuelle Fassung. Eine markierte Präferenz wie „Bei Interviews direkt mit der Frage einsteigen“ wird im gemeinsamen Projekt gespeichert. Jede Person im Team kann Feedback geben. Beim nächsten Vorschlag bekommt Claude die gespeicherten Präferenzen zusammen mit dem neuen Transkriptausschnitt. So lässt sich direkt testen, ob der nächste Clip den gewünschten Einstieg hat. Dafür genügt ein Claude-Modell mit zwei Aufgaben: einen Moment auswählen oder einen vorhandenen Schnitt anhand des Kommentars überarbeiten. FFmpeg setzt die gewählten Zeitmarken um.
+
+**Für die Bühne bis 21 Uhr:** Den Feedback-Durchlauf an einer vorbereiteten Aufnahme mit gesprochenem Beispiel vorführen, während der Live-Pitch aufgenommen wird. Eine hörbare Änderung zwischen zwei Fassungen und ein funktionierender MP4-Download sind das Ziel. Die Freigabe zeigt die Absicht zu posten. Das Team veröffentlicht die Datei für diese Demo selbst.
+
+**Nach der Demo:** Veröffentlichte Varianten mit ihrem jeweiligen Post verknüpfen und z. B. Wiedergabedauer und Anteil vollständiger Wiedergaben vergleichen. Bei vier Fassungen desselben Moments könnte allein der Einstieg variieren. Plattform, Reichweite und Messzeitraum gehören zum Vergleich. Aus einem auffälligen Ergebnis entsteht eine Hypothese für den nächsten Test. Redaktionelle Freigabe und tatsächliche Performance werden getrennt erfasst.
+
 ## Technischer Aufbau für heute
 
 1. **Aufnahme.** Kamera und Mikrofon am Demo-Laptop aufnehmen und mit FFmpeg fortlaufend kurze Segmente speichern. Eine lokale Videodatei lässt sich für die Probe in Echtzeit durch denselben Ablauf schicken.
