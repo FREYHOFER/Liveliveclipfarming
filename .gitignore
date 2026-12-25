@@ -4,3 +4,9 @@ inbox/
 *.mp4
 *.mov
 *.webm
+daten/
+clipfarm.toml
+.venv/
+*.m4v
+*.mkv
+*.wav

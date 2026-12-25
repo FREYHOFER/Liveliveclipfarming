@@ -1,4 +1,6 @@
-"""Inbox -> Whisper word timestamps -> hook scoring -> 9:16 clips with karaoke captions.
+"""Quick batch mode (version 1). The full flow with review and metrics is: python -m clipfarm
+
+Inbox -> Whisper word timestamps -> hook scoring -> 9:16 clips with karaoke captions.
 
 python auto_clip.py INBOX OUTPUT            (INBOX: folder or single video)
 Every clip is rendered twice for Trial Reels, differing in one thing (--ab):
@@ -12,47 +14,19 @@ import json
 import math
 from pathlib import Path
 import re
-import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
+from clipfarm import media
+from clipfarm.captions import safe, stamp
+from clipfarm.errors import ClipError
+from clipfarm.text import best_apart, headline, join_tokens, sentences, text_of, trim_filler, windows
 from render_cut import bounds
 
-VIDEO = {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
-FILLER = {"äh", "ähm", "öh", "hm", "also", "ja", "genau", "so", "und", "okay", "ok", "naja",
-          "um", "uh", "well", "and"}
+VIDEO = media.VIDEO
 HOOKS = ("warum", "wie ", "nie ", "niemand", "keiner", "fehler", "geheim", "wusstest", "stell dir",
          "das beste", "das problem", "der grund", "endlich", "kostenlos", "verrückt", "achtung",
          "why ", "how ", "never ", "secret", "mistake", "nobody")
-
-
-def text_of(words):
-    return " ".join(w["word"] for w in words)
-
-
-def norm(word):
-    return re.sub(r"\W", "", word.lower())
-
-
-def sentences(words, pause=0.8):
-    """Split at punctuation or speech pauses."""
-    out, current = [], []
-    for word in words:
-        if current and word["start"] - current[-1]["end"] > pause:
-            out.append(current)
-            current = []
-        current.append(word)
-        if word["word"].rstrip('"“”)').endswith((".", "?", "!", "…")):
-            out.append(current)
-            current = []
-    return out + ([current] if current else [])
-
-
-def trim_filler(words):
-    i = 0
-    while i < len(words) - 1 and norm(words[i]["word"]) in FILLER:
-        i += 1
-    return words[i:]
 
 
 def score(words, filler_start=False):
@@ -78,50 +52,11 @@ def score(words, filler_start=False):
 
 def select(words, minimum=10, maximum=30, top=3):
     """Best non-overlapping windows that start and end on sentence boundaries."""
-    parts = []
-    for part in sentences(words):
-        # A sentence longer than the limit is split so that it cannot vanish.
-        chunk = []
-        for word in part:
-            if chunk and word["end"] - chunk[0]["start"] > maximum:
-                parts.append(chunk)
-                chunk = []
-            chunk.append(word)
-        parts.append(chunk)
     found = []
-    for i in range(len(parts)):
-        window = []
-        for part in parts[i:]:
-            window = window + part
-            trimmed = trim_filler(window)
-            length = trimmed[-1]["end"] - trimmed[0]["start"]
-            if length > maximum:
-                break
-            if length >= minimum:
-                points, reasons = score(trimmed, len(trimmed) < len(window))
-                found.append((points, trimmed, reasons))
-    if not found and words:  # short recording: keep all of it rather than nothing
-        trimmed = trim_filler(words)
-        if 1 <= trimmed[-1]["end"] - trimmed[0]["start"] <= maximum:
-            points, reasons = score(trimmed, len(trimmed) < len(words))
-            found.append((points, trimmed, reasons))
-    chosen = []
-    for points, window, reasons in sorted(found, key=lambda f: (-f[0], f[1][0]["start"])):
-        start, end = window[0]["start"], window[-1]["end"]
-        if all(end <= c["words"][0]["start"] or start >= c["words"][-1]["end"] for c in chosen):
-            chosen.append({"words": window, "score": points, "reasons": reasons})
-        if len(chosen) == top:
-            break
-    return chosen
-
-
-def stamp(seconds):
-    cs = max(0, round(seconds * 100))
-    return f"{cs // 360000}:{cs // 6000 % 60:02}:{cs // 100 % 60:02}.{cs % 100:02}"
-
-
-def safe(text):
-    return text.replace("\\", "/").replace("{", "(").replace("}", ")").replace("\n", " ")
+    for window, filler_cut in windows(words, minimum, maximum):
+        points, reasons = score(window, filler_cut)
+        found.append((points, window, reasons))
+    return [{"words": window, "score": points, "reasons": reasons} for points, window, reasons in best_apart(found, top)]
 
 
 def font_size(text, size, width):
@@ -130,12 +65,6 @@ def font_size(text, size, width):
         return sum(.82 if c in "MWmw%@" else .62 if c.isupper() else .48 for c in word)
     longest = max((em(word) for word in text.split()), default=0)
     return size if longest * size <= width else int(width / longest)
-
-
-def headline(words, limit=8):
-    first = [w["word"] for w in sentences(words)[0]]
-    text = " ".join(first[:limit]).rstrip(".,:;") + (" …" if len(first) > limit else "")
-    return text[:1].upper() + text[1:]
 
 
 def captions(words, start, end, title=None, group=3):
@@ -181,32 +110,6 @@ def captions(words, start, end, title=None, group=3):
     return "\n".join(lines) + "\n"
 
 
-def tool(name):
-    found = shutil.which(name)
-    if not found:
-        try:  # the bundled build, so no manual PATH setup is needed
-            from static_ffmpeg import add_paths
-            add_paths(weak=True)
-            found = shutil.which(name)
-        except ImportError:
-            pass
-    if not found:
-        raise ValueError(f"{name} not found on PATH")
-    return found
-
-
-def duration_of(source):
-    """Container duration, or None (browser-recorded WebM often has none)."""
-    out = subprocess.check_output([
-        tool("ffprobe"), "-v", "error", "-protocol_whitelist", "file",
-        "-show_entries", "format=duration", "-of", "csv=p=0", str(source.resolve())
-    ], text=True).strip()
-    try:
-        return float(out)
-    except ValueError:
-        return None
-
-
 def render(source, destination, subtitles, start, end):
     """Center-cropped 1080x1920 with a slow push-in and burned-in captions."""
     with TemporaryDirectory(dir=destination.parent) as tmp:
@@ -219,7 +122,7 @@ def render(source, destination, subtitles, start, end):
             "setsar=1,ass=captions.ass"
         )
         subprocess.run([
-            tool("ffmpeg"), "-nostdin", "-v", "error", "-protocol_whitelist", "file",
+            media.ffmpeg(), "-nostdin", "-v", "error", "-protocol_whitelist", "file",
             "-ss", str(start), "-i", str(source.resolve()), "-t", str(end - start),
             "-map", "0:V:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1",
             "-vf", video, "-af", "loudnorm=I=-14:TP=-1.5", "-ar", "48000",
@@ -227,20 +130,6 @@ def render(source, destination, subtitles, start, end):
             "-movflags", "+faststart", "out.mp4"
         ], check=True, cwd=tmp)
         destination.hardlink_to(tmp / "out.mp4")
-
-
-def join_tokens(tokens):
-    """Whisper marks a new word with a leading space; "E" + "-Mail" or "50" + "%" is one word."""
-    words = []
-    for token in tokens:
-        text = token.word.strip()
-        if not text:
-            continue
-        if words and not token.word[0].isspace():
-            words[-1].update(word=words[-1]["word"] + text, end=float(token.end))
-        else:
-            words.append({"word": text, "start": float(token.start), "end": float(token.end)})
-    return words
 
 
 def transcribe(source, model, language=None):
@@ -265,7 +154,7 @@ def highlight(words, minimum):
 
 def process(source, folder, transcript, minimum=10, maximum=30, top=3, ab="headline"):
     """Write clips, captions source data and a render_cut-compatible cut list into folder."""
-    duration = duration_of(source) or transcript["duration"]
+    duration = media.probe(source)["duration"] or transcript["duration"]
     words = [dict(w, end=min(w["end"], duration)) for w in transcript["words"] if w["start"] < duration]
     chosen = select(words, minimum, maximum, top)
     if not chosen:
@@ -340,8 +229,8 @@ def main(argv=None):
         parser.error("Need 0 < --min <= --max and --top > 0")
     try:
         files = inbox_files(args.inbox)
-        tool("ffmpeg"), tool("ffprobe")
-    except ValueError as error:
+        media.ffmpeg()
+    except (ValueError, ClipError) as error:
         parser.error(str(error))
     model, failed, runs = None, 0, []
     for source in files:

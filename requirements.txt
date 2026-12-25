@@ -1,3 +1,3 @@
+imageio-ffmpeg>=0.6  # bringt FFmpeg mit libass mit, keine weitere Installation nötig
 faster-whisper>=1.2,<2
 av>=11,<17  # PyAV 17+ bricht faster-whisper 1.2.1 (metadata_errors)
-static-ffmpeg>=3.0  # optional, wenn ffmpeg/ffprobe mit libass schon im PATH liegen

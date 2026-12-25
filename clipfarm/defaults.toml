@@ -1,0 +1,71 @@
+# Grundeinstellungen. Eigene Werte gehören in clipfarm.toml im Repo-Ordner (von Git ignoriert).
+# Dort genügen die Zeilen, die abweichen sollen, jeweils unter derselben [Überschrift].
+
+[clip]
+min_s = 10.0            # kürzester Vorschlag in Sekunden
+max_s = 30.0            # längster Vorschlag
+ideal_s = [14.0, 24.0]  # in diesem Bereich gibt es volle Punkte für die Länge
+top = 5                 # Anzahl Vorschläge je Aufnahme
+min_recording_s = 5.0   # kürzere Aufnahmen werden abgelehnt
+hook_window_s = 3.0     # so weit vorn müssen Hook-Wort und Zahl kommen
+
+[weights]               # Punkte bei voller Erfüllung, 0 schaltet ein Kriterium ab
+question = 3.0          # öffnet mit einer Frage
+hook_phrase = 3.0       # Hook-Wort in den ersten Sekunden
+number = 1.5            # Zahl in den ersten Sekunden
+address = 1.0           # spricht Zuschauer direkt an (du, ihr, dein ...)
+contrast = 1.0          # Gegensatz oder Überraschung (aber, statt, dabei ...)
+topic = 2.0             # enthält ein bevorzugtes Thema, siehe unten
+complete = 2.0          # endet auf einem vollständigen Satz
+pace = 2.0              # Sprechtempo, wenig Leerlauf
+length = 1.5            # Länge im Zielbereich
+backref = -1.5          # beginnt mit unklarem Rückbezug (dann, deshalb, das ...)
+filler = -0.5           # Füllwort-Anlauf wurde abgeschnitten
+avoid = -4.0            # enthält ein unerwünschtes Wort
+
+[preferences]           # Pauls Vorlieben; * am Ende steht für beliebige Endungen
+hook_phrases = [
+  "warum", "wieso", "wie", "nie", "niemals", "niemand", "keiner", "fehler*", "geheim*", "wusstest", "wusstet",
+  "stell dir", "stellt euch", "das beste", "das problem", "der grund", "endlich", "kostenlos*", "verrückt*",
+  "achtung", "trick*", "why", "how", "never", "secret*", "mistake*", "nobody",
+]
+topics = []             # Beispiel: ["buch*", "bücher*", "laden"]
+avoid = []              # kostet Punkte
+exclude = []            # solche Stellen werden nie vorgeschlagen, z. B. Namen von Personen
+
+[transcript]
+model = "small"         # tiny, base, small, medium ... oder Ordner eines faster-whisper-Modells
+language = "de"         # "" = automatisch erkennen
+threads = 2             # Rechenkerne für Whisper
+vocabulary = []         # Eigennamen als Hilfe für Whisper
+corrections = {}        # feste Korrekturen, Beispiel: { Klipp = "Clip" }
+
+[style]
+caption = "pop"         # pop, balken oder wucht
+title = true            # Hook als Überschrift einblenden (außer beim Test "entry")
+title_s = 3.0           # Dauer der Überschrift
+motion = "push"         # none, push (langsam heran) oder punch (Sprung je Satz)
+layout = "crop"         # crop (Zuschnitt) oder fit (ganzes Bild vor unscharfem Hintergrund)
+focus = 0.5             # Zuschnitt: 0 = linker Rand, 0.5 = Mitte, 1 = rechter Rand
+accent = "#FFE500"      # Farbe für Hervorhebungen
+cut_pauses = true       # Sprechpausen herausschneiden
+min_pause_s = 0.7       # erst ab dieser Länge
+
+[safe_zone]             # freizuhaltende Ränder in Pixeln bei 1080x1920, deckt Reels und TikTok ab
+top = 270
+bottom = 672
+left = 120
+right = 120
+
+[render]
+crf = 20                # Bildqualität: kleiner = besser und größer
+preset = "veryfast"     # x264-Voreinstellung
+threads = 2             # schont den PC während der Aufnahme
+
+[decision]              # ab wann ein A/B-Ergebnis zählt
+min_views = 300         # je Variante
+min_lift = 0.10         # Mindestvorsprung der Hauptmetrik (0.10 = 10 %)
+max_hours_apart = 12    # so weit dürfen die Messzeitpunkte der Varianten auseinanderliegen
+like_points = 1.0       # Interaktion je 1000 Views = Likes, Shares und Follows mit diesen Punkten
+share_points = 3.0
+follow_points = 5.0
