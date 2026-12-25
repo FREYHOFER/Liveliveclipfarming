@@ -18,38 +18,36 @@ Das installiert Whisper und FFmpeg in den Ordner `.venv` (rund 450 MB) und prüf
 
 Vorher ansehen, wie es funktioniert, ganz ohne eigene Aufnahme: `.\farm demo`
 
-## Eine echte Aufnahme
+## Die erste echte Aufnahme
 
-**1. Auswerten.** Fertige Aufnahme (MP4, MOV, M4V, WebM oder MKV mit Ton) in den Ordner `inbox` kopieren, dann:
-
-```powershell
-.\farm analyze
-```
-
-Es erscheinen bis zu fünf Vorschläge mit Punkten und Begründung. Ausführlich stehen sie in `schnitt\<Projekt>\kandidaten.md`.
-
-**2. Einen Vorschlag als A/B-Test exportieren.**
+Zum Start 2 bis 5 Minuten, normal gesprochen, als MP4 oder MOV in den Ordner `inbox` kopieren. Die Kopie ganz abwarten und vorher andere Programme schließen (mindestens 1,5 GB Arbeitsspeicher frei, `.\farm doctor` zeigt ihn). Dann drei Befehle:
 
 ```powershell
-.\farm export --pick 1 --test style
+.\farm analyze                               # Vorschläge mit Punkten und Begründung
+.\farm export --pick 1 --test style          # A/B-Clips und posting.md
+.\farm review                                # ansehen, sechs Fragen beantworten, freigeben
 ```
 
-Ohne Projektname gilt die zuletzt ausgewertete Aufnahme. Sonst genügt der Anfang des Namens: `.\farm export talk --pick 2 --test entry`
+**Nach `analyze` prüfen:** Passen die Vorschläge? Sind Wörter falsch (Namen)? Dann in `schnitt\<Projekt>\transcript.srt` nur den Text ändern, die Zeiten lassen. „Achtung“-Zeilen lesen.
 
-**3. Ansehen, prüfen, freigeben.** Alle Varianten mit Ton ansehen, dann beantwortest du sechs Fragen zu Personen, Ort, Stimmen, Musik, Bildschirm und Text:
+**Vor `review` prüfen**, jede Variante am Handy mit Ton: Captions passen zum Ton und sitzen zeitgleich, kein Wort an einer Pause abgeschnitten, Kopf im Bild (sonst `--focus 0.3` und `--redo`), Personen, Stimmen, Musik, Ort, private Fenster.
 
-```powershell
-.\farm review
-```
+**Posten** von Hand nach `schnitt\<Projekt>\c01-style\posting.md`. Dort steht auch der Befehl für die Zahlen (`.\farm metrics add ...`), danach `.\farm learn --apply`.
 
-**4. Posten.** Dateien, Titelbild, Textentwurf und Checkliste stehen in `schnitt\<Projekt>\c01-style\posting.md`.
+Ob ein Paket vollständig ist, zeigt jederzeit `.\farm check` (oder `check --all`): Varianten, Titelbilder, Dauer, 9:16, Dateigrößen.
 
-**5. Zahlen eintragen und lernen.** Den fertigen Befehl mit der richtigen ID enthält `posting.md`:
+### Typische Fehler
 
-```powershell
-.\farm metrics add <ID> --platform instagram --hours 72 --views 1200 --watch 7.4 --likes 40 --shares 6 --follows 3
-.\farm learn --apply
-```
+| Meldung | Lösung |
+| --- | --- |
+| Datei ist beschädigt / wird noch geschrieben | Übertragung abwarten oder neu kopieren |
+| Tonspur ist stumm, keine Sprache erkannt | Mikrofon prüfen, `--language de`, größeres Modell |
+| FFmpeg oder Whisper fehlt | `.\farm setup` |
+| Modell fehlt | `.\farm analyze --download-model` |
+| Modell lässt sich nicht laden, Transkription abgebrochen | Programme schließen oder `--model tiny`, Befehl wiederholen |
+| Abgebrochen (Strg+C, PC aus) | denselben Befehl wiederholen |
+| Ordner lässt sich nicht ersetzen | Player und Explorer-Vorschau schließen |
+| Posting-Paket unvollständig | `.\farm export ... --redo` mit denselben Angaben |
 
 ## Was sich testen lässt
 
@@ -72,7 +70,7 @@ Zwischen den Varianten unterscheidet sich immer genau eine Sache. Das erzwingt d
 
 ## Stand der Prüfung (25.12.2026)
 
-Geprüft mit künstlichem Material: der ganze Ablauf, die Einrichtung auf einem frischen Windows, Whisper offline mit deutscher Computerstimme, alle drei Stile im fertigen Bild, beschädigte und stumme Dateien.
+Geprüft mit künstlichem Material: der ganze Ablauf, die Einrichtung auf einem frischen Windows, Whisper offline mit deutscher Computerstimme und mit reinem Rauschen, alle drei Stile im fertigen Bild, beschädigte und stumme Dateien, Hoch- und Querformat, abgebrochene Exporte, Wiederaufnahme einer 15-Minuten-Aufnahme (Spracherkennung dort nachgestellt).
 
 **Ungeprüft: echte Stimmen, Nebengeräusche, mehrere Sprecher, lange Aufnahmen am Stück, echte iPhone-Dateien und die Wirkung der Hook-Punkte.** Die Punkte sind eine nachvollziehbare Heuristik, keine Vorhersage.
 

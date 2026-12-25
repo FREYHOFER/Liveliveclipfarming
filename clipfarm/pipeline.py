@@ -5,19 +5,23 @@ schnitt/<project>/            one folder per recording, named after file name an
     transcript.json/.srt      words with times; corrections go into the .srt
     kandidaten.json/.md       suggestions with score breakdown
     c01-style/                one A/B test: MP4s, cover images, manifest.json, posting.md
+    c01-style.teil/           an export in progress; only a complete one gets the name without .teil
 daten/                        numbers and learned weights, independent of the large folders above
 """
 from datetime import datetime
 import os
 from pathlib import Path
 import re
+import shutil
 
 from . import manifest, media, metrics, posting, render, scoring, transcripts, variants
-from .errors import InputProblem, NoAudio, NoSpeech, UsageProblem
+from .errors import InputProblem, NoAudio, NoSpeech, RenderFailed, UsageProblem
 from .posting import german
-from .text import apply_edits, capital, clean, parse_cues, sentences, slug, snap, text_of, to_srt
+from .text import apply_edits, capital, clean, decode, parse_cues, sentences, slug, snap, text_of, to_srt
 
 LONGEST_PATH = 259 if os.name == "nt" else 4000
+UNFINISHED = (".teil", ".alt")  # folders of an export in progress or being replaced
+MADE_HERE = re.compile(r"_[A-D]-[a-z0-9-]+(_cover\.jpg|\.mp4)$|^manifest\.json(\.tmp)?$|^posting\.md$")
 
 def minutes(seconds):
     return f"{int(seconds // 60)}:{seconds % 60:04.1f}".replace(".", ",")
@@ -78,12 +82,14 @@ def analyze(source, out, cfg, kind="auto", transcript=None, download=False, redo
         raise NoSpeech("Keine Sprache erkannt." if not words else f"Nur {len(words)} Wörter erkannt, das reicht nicht.",
                        "Ist die Stimme laut genug? Sprache mit --language festlegen oder ein größeres Modell wählen.")
     keep_edits(project)
+    srt = project / "transcript.srt"
+    srt.unlink(missing_ok=True)  # an interruption must not leave old text next to new words, it would count as edits
     manifest.write(project / "aufnahme.json", {
         "name": source.name, "path": str(source), "fingerprint": mark, "duration": round(duration, 3), "info": info,
         "recorded": datetime.fromtimestamp(source.stat().st_mtime).date().isoformat(),
         "mean_db": sound["mean_db"], "max_db": sound["max_db"], "silences": sound["silences"], "warnings": warnings})
-    (project / "transcript.srt").write_text(to_srt(words), encoding="utf-8")
     manifest.write(project / "transcript.json", result | {"words": words})
+    manifest.write_text(srt, to_srt(words))
     partial.unlink(missing_ok=True)
     rescore(project, cfg)
     return project
@@ -99,7 +105,7 @@ def found_at(project, source):
 def keep_edits(project):
     """A new transcription must not silently delete corrections made by hand."""
     srt, old = project / "transcript.srt", project / "transcript.json"
-    if srt.is_file() and old.is_file() and srt.read_text(encoding="utf-8-sig") != to_srt(manifest.read(old)["words"]):
+    if srt.is_file() and old.is_file() and decode(srt.read_bytes()).replace("\r\n", "\n") != to_srt(manifest.read(old)["words"]):
         srt.replace(project / f"transcript.alt-{datetime.now():%Y%m%d-%H%M%S}.srt")
 
 
@@ -111,11 +117,7 @@ def load(project):
     transcript, srt = manifest.read(project / "transcript.json"), project / "transcript.srt"
     transcript["corrected"] = False
     if srt.is_file():
-        raw = srt.read_bytes()
-        try:
-            text = raw.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            text = raw.decode("cp1252", "replace")
+        text = decode(srt.read_bytes())
         if text.replace("\r\n", "\n") != to_srt(transcript["words"]):
             transcript.update(words=apply_edits(transcript["words"], parse_cues(text)), corrected=True)
     return manifest.read(project / "aufnahme.json"), transcript
@@ -171,8 +173,14 @@ def find_project(out, wanted=None):
     return find([(p.name, p) for p in projects(out)], wanted, "Projekt")[1]
 
 
+def experiment_manifests(out):
+    """Finished exports only, oldest first."""
+    found = (p for p in out.glob("*/*/manifest.json") if p.parent.suffix not in UNFINISHED)
+    return sorted(found, key=lambda p: p.stat().st_mtime)
+
+
 def find_experiment(out, wanted=None):
-    found = sorted(out.glob("*/*/manifest.json"), key=lambda p: p.stat().st_mtime)
+    found = experiment_manifests(out)
     return find([(f"{p.parent.parent.name}-{p.parent.name}", p) for p in found], wanted, "Export")[1]
 
 
@@ -224,8 +232,7 @@ def target_folder(project, label, test, settings, data, redo):
             name = f"{project.name}-{folder.name}"
             if any(r["metrics_id"].rpartition("-")[0] == name for r in metrics.rows(data)):
                 raise UsageProblem(f"Für {name} sind schon Zahlen eingetragen, die Dateien bleiben unverändert.")
-            done.unlink()
-            return folder
+            return folder  # the old package stays untouched until the new one is complete
     raise UsageProblem("Zu viele Tests für diesen Clip.")
 
 
@@ -268,7 +275,8 @@ def export(project, cfg, data, pick=1, span=None, test="style", hypothesis=None,
     findings = manifest.problems(result)
     if findings:
         raise UsageProblem("Der Test ist nicht schlüssig: " + " ".join(findings))
-    longest = max(len(str((folder / e["cover"]).resolve())) for e in entries)
+    work = folder.with_name(folder.name + ".teil")
+    longest = max(len(str((work / e["cover"]).resolve())) for e in entries)
     if longest > LONGEST_PATH:  # FFmpeg would only say "No such file or directory", after minutes of rendering
         raise UsageProblem(f"Der Speicherpfad ist zu lang: {longest} Zeichen, erlaubt sind {LONGEST_PATH}.",
                            "Den ganzen Ordner an einen kürzeren Ort verschieben, z. B. C:\\clipfarm, dann analyze wiederholen.")
@@ -281,21 +289,43 @@ def export(project, cfg, data, pick=1, span=None, test="style", hypothesis=None,
                            "Datei zurücklegen oder analyze mit dem neuen Ort starten.")
     if media.fingerprint(source) != recording["fingerprint"]:
         raise InputProblem(f"{source.name} wurde seit der Analyse verändert.", "Neu starten mit: analyze <Video>")
-    folder.mkdir(parents=True, exist_ok=True)
-    for old in folder.iterdir():  # no manifest: leftovers of an interrupted or replaced export
-        if re.search(r"_[A-D]-[a-z0-9-]+(_cover\.jpg|\.mp4)$", old.name):
-            old.unlink()
+    if work.exists():  # an interrupted run: start this export again from the beginning
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
     for spec, plan, entry in zip(specs, plans, entries):
         say(f"  {spec['id']}: {entry['value']} ({german(plan['length'])} s) ...")
-        entry["checks"] = render.render(source, folder / entry["file"], plan, spec, recording["info"], cfg, draft)
-        entry["cover_at_s"] = render.cover(folder / entry["file"], folder / entry["cover"], plan["length"])
-    save(folder / "manifest.json", result)
+        entry["checks"] = render.render(source, work / entry["file"], plan, spec, recording["info"], cfg, draft)
+        entry["cover_at_s"] = render.cover(work / entry["file"], work / entry["cover"], plan["length"])
+        entry["bytes"] = (work / entry["file"]).stat().st_size
+    save(work / "manifest.json", result)
+    publish(work, folder)
     if register if register is not None else not (draft or transcript["synthetic"]):
         metrics.register(data, result)
     return folder / "manifest.json"
 
 
+def publish(work, folder):
+    """Swap the complete package in with renames, so that no half package is ever visible under its real name."""
+    old = folder.with_name(folder.name + ".alt")
+    try:
+        if old.exists():
+            shutil.rmtree(old)
+        if folder.exists():
+            folder.rename(old)
+        work.rename(folder)
+    except OSError as error:
+        if old.exists() and not folder.exists():
+            old.rename(folder)
+        raise RenderFailed(f"Der Ordner {folder} lässt sich nicht ersetzen.",
+                           "Player und Explorer-Vorschau schließen, dann den Befehl wiederholen.") from error
+    if old.exists():
+        for extra in old.iterdir():  # notes or pictures added by hand move along
+            if not MADE_HERE.search(extra.name) and not (folder / extra.name).exists():
+                extra.rename(folder / extra.name)
+        shutil.rmtree(old, ignore_errors=True)
+
+
 def save(path, data):
     """posting.md is always derived from the manifest, so the two cannot contradict each other."""
-    (path.parent / "posting.md").write_text(posting.package(data), encoding="utf-8")
+    manifest.write_text(path.parent / "posting.md", posting.package(data))
     manifest.write(path, data)

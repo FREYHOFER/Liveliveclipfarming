@@ -12,7 +12,7 @@ import wave
 
 from .errors import InputProblem, TranscriberMissing
 from .manifest import write
-from .text import join_tokens, norm, parse_cues, sentences, spread, text_of
+from .text import decode, join_tokens, norm, parse_cues, sentences, spread, text_of
 
 SIDECARS = (".srt", ".vtt", ".json")
 INSTALL = """Einmalig im Repo-Ordner:
@@ -62,11 +62,7 @@ class FileTranscriber:
         kind = self.path.suffix.lower()
         if not self.path.is_file() or kind not in SIDECARS:
             raise InputProblem(f"Transkript nicht gefunden oder falsches Format: {self.path}", "Möglich: .srt, .vtt, .json")
-        raw = self.path.read_bytes()
-        try:
-            text = raw.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            text = raw.decode("cp1252", "replace")  # older Windows subtitle tools
+        text = decode(self.path.read_bytes())
         result = {"provider": f"file{kind}", "language": language, "synthetic": False}
         if kind != ".json":
             return result | {"words": [w for a, b, said in parse_cues(text) for w in spread(said, a, b)]}
@@ -129,18 +125,30 @@ class WhisperTranscriber:
             raise TranscriberMissing(f"Das Whisper-Modell „{self.model}“ liegt nicht auf diesem PC.",
                                      "Einmalig denselben Befehl mit --download-model starten (small: ca. 484 MB, "
                                      "tiny: ca. 75 MB). Danach läuft alles offline.")
-        from faster_whisper import WhisperModel
-        return WhisperModel(str(folder or self.model), device="cpu", compute_type="int8", cpu_threads=self.threads)
+        try:
+            from faster_whisper import WhisperModel
+            return WhisperModel(str(folder or self.model), device="cpu", compute_type="int8", cpu_threads=self.threads)
+        except Exception as error:  # the libraries raise many unrelated types for a broken download or no network
+            raise TranscriberMissing(
+                f"Das Whisper-Modell „{self.model}“ lässt sich nicht laden: {error}",
+                (f"Modellordner {folder} löschen und mit --download-model neu laden." if folder else
+                 "Internetverbindung prüfen.") + " Bei wenig Arbeitsspeicher andere Programme schließen.") from error
 
     def transcribe(self, audio, language=None):
         import numpy as np
 
+        parts = pieces(audio["duration"], audio["silences"])
+        # Finished pieces only count if nothing that shapes the text or the cuts has changed since.
+        asked = {"model": self.model, "asked": language, "vocabulary": list(self.vocabulary),
+                 "parts": [[round(a, 2), round(b, 2)] for a, b in parts]}
         done = []
         if self.progress and self.progress.is_file():
-            saved = json.loads(self.progress.read_text(encoding="utf-8"))
-            if saved["model"] == self.model:
-                done, language = saved["done"], language or saved["language"]
-        parts = pieces(audio["duration"], audio["silences"])
+            try:
+                saved = json.loads(self.progress.read_text(encoding="utf-8"))
+                if all(saved[key] == value for key, value in asked.items()):
+                    done, language = saved["done"], language or saved["language"]
+            except (ValueError, KeyError, TypeError):
+                self.say("  Zwischenstand unlesbar, die Transkription beginnt von vorn.")
         model = self.load() if len(done) < len(parts) else None
         with wave.open(str(audio["wav"]), "rb") as f:
             rate = f.getframerate()
@@ -149,14 +157,20 @@ class WhisperTranscriber:
                     self.say(f"  Transkription Teil {number}/{len(parts)} ({a / 60:.0f}-{b / 60:.0f} min)")
                 f.setpos(int(a * rate))
                 sound = np.frombuffer(f.readframes(int((b - a) * rate)), np.int16).astype(np.float32) / 32768
-                segments, info = model.transcribe(
-                    sound, language=language or None, word_timestamps=True, vad_filter=True,
-                    condition_on_previous_text=False, hotwords=" ".join(self.vocabulary) or None)
-                words = join_tokens(w for s in segments for w in s.words or [])
+                try:
+                    segments, info = model.transcribe(
+                        sound, language=language or None, word_timestamps=True, vad_filter=True,
+                        condition_on_previous_text=False, hotwords=" ".join(self.vocabulary) or None)
+                    words = join_tokens(w for s in segments for w in s.words or [])
+                except (RuntimeError, MemoryError, ValueError) as error:
+                    raise TranscriberMissing(
+                        f"Die Transkription ist bei Teil {number}/{len(parts)} abgebrochen: {error or 'zu wenig Speicher'}",
+                        "Andere Programme schließen oder --model tiny nehmen, dann den Befehl wiederholen. "
+                        "Fertige Teile bleiben erhalten.") from error
                 language = language or info.language
                 done.append([w | {"start": w["start"] + a, "end": w["end"] + a} for w in words])
                 if self.progress and len(parts) > 1:
-                    write(self.progress, {"model": self.model, "language": language, "done": done})
+                    write(self.progress, asked | {"language": language, "done": done})
         return {"provider": f"faster-whisper:{Path(self.model).name}", "language": language, "synthetic": False,
                 "words": [w for part in done for w in part]}
 

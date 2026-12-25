@@ -117,7 +117,7 @@ def render(source, target, plan, spec, info, cfg, draft=False):
         found = media.probe(folder / "out.mp4")
         checks = {"length_ok": abs((found["duration"] or 0) - plan["length"]) < 0.12,
                   "size_ok": (found["width"], found["height"]) == size, "sound_ok": bool(found["audio"]),
-                  "no_gps": not found["gps"]}
+                  "captions_ok": "\nDialogue:" in plan["ass"], "no_gps": not found["gps"]}
         if not all(checks.values()):
             wrong = ", ".join(k for k, ok in checks.items() if not ok)
             raise RenderFailed(f"Export {target.name} hat die Endkontrolle nicht bestanden ({wrong}).")

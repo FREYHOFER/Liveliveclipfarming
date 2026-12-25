@@ -29,6 +29,7 @@ Stand 25. Dezember 2026, Version 2.0.
     captions.py     Umbruch, Safe Zone, drei Stile als ASS
     render.py       Schnittplan, Filterkette, Endkontrolle
     manifest.py     Format, Freigabe, Prüfung
+    check.py        Posting-Paket gegen seine Dateien prüfen
     metrics.py      Zahlen, Gewinner, Gewichte
     pipeline.py     verbindet die Schritte
     cli.py          Befehle

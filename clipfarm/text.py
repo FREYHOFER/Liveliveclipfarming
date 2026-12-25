@@ -17,6 +17,14 @@ def nfc(text):
     return unicodedata.normalize("NFC", text)
 
 
+def decode(raw):
+    """Subtitle files: UTF-8, or the ANSI encoding of older Windows editors."""
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", "replace")
+
+
 def text_of(words):
     return " ".join(w["word"] for w in words)
 

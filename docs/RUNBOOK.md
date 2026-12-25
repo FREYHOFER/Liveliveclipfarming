@@ -9,6 +9,7 @@ Für Paul und für Muse. Alle Befehle im Repo-Ordner ausführen. `.\farm` starte
 | `inbox\` | fertige Aufnahmen | nein |
 | `schnitt\<Projekt>\` | Transkript, Vorschläge | nein |
 | `schnitt\<Projekt>\c01-style\` | MP4s, Titelbilder, `manifest.json`, `posting.md` | nein |
+| `...\c01-style.teil\` | unterbrochener Export, der nächste Lauf erzeugt ihn neu | nein |
 | `daten\` | Zahlen, Tests, gelernte Gewichte | nein |
 | `clipfarm.toml` | deine Einstellungen | nein |
 
@@ -41,6 +42,8 @@ Bei wenig Arbeitsspeicher: andere Programme schließen oder `--model tiny` (schn
     .\farm export --dry-run                        nur zeigen, nichts schreiben
     .\farm export --draft                          schneller Entwurf in halber Auflösung
 
+Ein Export erscheint erst, wenn alle Varianten, Titelbilder, `manifest.json` und `posting.md` fertig sind. Bricht ein `--redo` ab, bleibt das alte Paket unverändert.
+
 Weitere Schalter: `--focus 0..1`, `--layout fit`, `--motion none|push|punch`, `--style`, `--title "..."`, `--keep-pauses`, `--hypothesis "..."`, `--redo`.
 
 Sprechpausen ab 0,7 s werden herausgeschnitten, aber nur, wenn dort kein Wort im Transkript steht und der Ton wirklich leise ist. Lachen oder Musik bleiben also erhalten.
@@ -48,6 +51,11 @@ Sprechpausen ab 0,7 s werden herausgeschnitten, aber nur, wenn dort kein Wort im
 Bei `entry` und `length` ändert sich zwangsläufig auch die Dauer. Das steht als Nebenwirkung im Manifest. Der Test `entry` läuft ohne Überschrift, weil sie sich sonst mitändern würde.
 
 ## 3. Prüfen und freigeben
+
+    .\farm check                                   neuestes Paket auf Vollständigkeit prüfen
+    .\farm check --all                             alle Pakete
+
+`check` vergleicht Manifest und Dateien: Varianten, Titelbilder, `posting.md`, abspielbar, 9:16, H.264/AAC, Dauer, ohne GPS, höchstens 180 s und 250 MB (Richtwerte). Exit-Code 0 heißt vollständig, 3 heißt etwas fehlt. Captions sind ins Bild gebrannt: ob sie stimmen, zeigt nur das Ansehen.
 
     .\farm review                                  fragt die sechs Punkte ab
     .\farm review talk --problem "voices=Kundin im Hintergrund" --by Paul
@@ -111,10 +119,10 @@ Die Safe Zone hält oben 270, unten 672 und seitlich 120 Pixel frei. Das sind Ri
 | 0 | alles in Ordnung | |
 | 1 | mehrere verschiedene Fehler im Ordner, oder Datei gesperrt | Meldungen lesen, Excel oder Player schließen |
 | 2 | falscher Befehl, unbekannter Vorschlag, fehlerhafte Einstellung, zu langer Speicherpfad | steht in der Meldung |
-| 3 | Aufnahme fehlt, ist beschädigt, zu kurz oder wird noch geschrieben | neu übertragen |
+| 3 | Aufnahme fehlt, ist beschädigt, zu kurz, wird noch geschrieben, oder ein Posting-Paket ist unvollständig | steht in der Meldung |
 | 4 | FFmpeg fehlt | `.\farm setup` |
 | 5 | keine oder stumme Tonspur | Mikrofon in der Aufnahme-App einschalten |
-| 6 | Whisper oder Modell fehlt | `.\farm setup`, `--download-model` oder SRT |
+| 6 | Whisper oder Modell fehlt, lädt nicht oder bricht ab | `.\farm setup`, `--download-model`, Programme schließen, `--model tiny` oder SRT |
 | 7 | keine Sprache erkannt | Lautstärke, Sprache oder Modell prüfen |
 | 8 | keine passende Stelle | `--min 5` oder `--from/--to` |
 | 9 | Export fehlgeschlagen | `.\farm doctor`, Speicherplatz prüfen |
@@ -123,7 +131,7 @@ Die Safe Zone hält oben 270, unten 672 und seitlich 120 Pixel frei. Das sind Ri
 
 ## Regeln für Muse
 
-Muse darf selbstständig: `doctor`, `analyze`, `candidates`, `export --dry-run`, `metrics show`, `learn` ohne `--apply`. Fertige Aufnahmen werden übersprungen, `analyze` lässt sich also regelmäßig starten, am besten wenn der PC nicht gebraucht wird.
+Muse darf selbstständig: `doctor`, `analyze`, `candidates`, `check`, `export --dry-run`, `metrics show`, `learn` ohne `--apply`. Fertige Aufnahmen werden übersprungen, `analyze` lässt sich also regelmäßig starten, am besten wenn der PC nicht gebraucht wird.
 
 Muse fragt Paul vorher: welcher Vorschlag mit welchem Test exportiert wird, `learn --apply`, `--download-model`, Löschen von Dateien.
 

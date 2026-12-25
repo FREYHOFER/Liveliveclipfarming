@@ -58,6 +58,13 @@ def answer(manifest, answers, by):
 
 def problems(manifest, folder=None):
     """Consistency check of a manifest, e.g. after it was edited by hand. Returns readable findings."""
+    try:
+        return findings(manifest, folder)
+    except (KeyError, TypeError, AttributeError) as error:
+        return [f"Das Manifest ist unvollständig oder von Hand beschädigt ({type(error).__name__}: {error})."]
+
+
+def findings(manifest, folder):
     out = []
     if manifest.get("schema") != SCHEMA:
         return [f"Unbekanntes Format: {manifest.get('schema')}"]
@@ -81,6 +88,12 @@ def problems(manifest, folder=None):
         for name in (v["file"], v["cover"]):
             if folder and not (folder / name).is_file():
                 out.append(f"Datei fehlt: {name}")
+            elif folder and not (folder / name).stat().st_size:
+                out.append(f"Datei ist leer: {name}")
+        video = folder / v["file"] if folder else None
+        if video and "bytes" in v and video.is_file() and video.stat().st_size not in (0, v["bytes"]):
+            out.append(f"Datei wurde nach dem Export verändert oder ist unvollständig: {v['file']} "
+                       f"({video.stat().st_size} statt {v['bytes']} Bytes)")
     return out
 
 
@@ -91,8 +104,12 @@ def read(path):
         raise UsageProblem(f"{path} ist beschädigt: {error}", "Datei löschen und den Schritt wiederholen.") from error
 
 
-def write(path, data):
-    """Replace the file in one step, so that an interruption never leaves half a JSON file."""
+def write_text(path, text):
+    """Replace the file in one step, so that an interruption never leaves half a file."""
     temp = path.with_name(path.name + ".tmp")
-    temp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temp.write_text(text, encoding="utf-8")
     temp.replace(path)
+
+
+def write(path, data):
+    write_text(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")

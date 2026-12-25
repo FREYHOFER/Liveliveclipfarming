@@ -5,8 +5,9 @@ from pathlib import Path
 import shutil
 import sys
 import time
+import traceback
 
-from . import __version__, config, demo, manifest, media, metrics, pipeline, transcripts, typed, variants
+from . import __version__, check, config, demo, manifest, media, metrics, pipeline, transcripts, typed, variants
 from .errors import ClipError, InputProblem, NotReleased, ToolMissing, TranscriberMissing, UsageProblem
 from .posting import german
 
@@ -80,6 +81,11 @@ def parser():
     p.add_argument("--problem", action="append", default=[], metavar="PUNKT=NOTIZ")
     p.add_argument("--by", help="wer geprüft hat")
     p.set_defaults(run=review)
+
+    p = sub.add_parser("check", help="Posting-Paket prüfen: Varianten, Captions, Dauer, Format, Dateigrößen")
+    p.add_argument("experiment", nargs="?", help="Anfang des Namens (Standard: neuester Export)")
+    p.add_argument("--all", action="store_true", help="alle Exporte prüfen")
+    p.set_defaults(run=check_packages)
 
     p = sub.add_parser("metrics", help="Zahlen eintragen und Tests auswerten")
     kinds = p.add_subparsers(dest="action", required=True, metavar="AKTION")
@@ -252,7 +258,7 @@ def describe(m):
 def review(args, cfg):
     path = pipeline.find_experiment(args.out, args.experiment)
     m = manifest.read(path)
-    line(m["experiment"])
+    line(f"{path.parent.parent.name}-{path.parent.name}")
     findings = manifest.problems(m, path.parent)
     if findings:
         raise InputProblem("Der Export ist unvollständig: " + " ".join(findings), "Mit export ... --redo neu erzeugen.")
@@ -279,6 +285,35 @@ def review(args, cfg):
             line(f"  offen: {point}")
         raise NotReleased("Nicht freigegeben.", f"Prüfen und eintragen: python -m clipfarm review {m['experiment']}")
     line(f"  Freigegeben von {m['review']['by']}. Posten musst du selbst: {path.parent / 'posting.md'}")
+
+
+def check_packages(args, cfg):
+    """Exit code 0 only if every checked package is complete."""
+    unfinished = sorted(p for p in args.out.glob("*/*.teil") if p.is_dir())
+    for folder in unfinished:
+        line(f"  Abgebrochener Export: {folder} (denselben export-Befehl wiederholen)")
+    if args.all:
+        folders = [p.parent for p in pipeline.experiment_manifests(args.out)]
+    else:
+        folders = [pipeline.find_experiment(args.out, args.experiment).parent]
+    if not folders:
+        raise InputProblem("Noch kein fertiger Export vorhanden.", "Zuerst: python -m clipfarm export")
+    broken = 0
+    for folder in folders:
+        found, m = check.package(folder)
+        line(f"{folder.parent.name}-{folder.name}: " + ("unvollständig" if found else "vollständig"))
+        for point in found:
+            line(f"  FEHLER {point}")
+        broken += bool(found)
+        if not found:
+            sizes = ", ".join(f"{v['id']} {german(v['length_s'])} s {german((folder / v['file']).stat().st_size / 1e6)} MB"
+                              for v in m["variants"])
+            line(f"  {sizes}")
+            open_points = manifest.blockers(m)
+            line(f"  Noch nicht freigegeben ({len(open_points)} Punkte offen): python -m clipfarm review {m['experiment']}"
+                 if open_points else "  Freigegeben.")
+    if broken:
+        raise InputProblem(f"{broken} Posting-Paket(e) unvollständig.", "Mit export ... --redo neu erzeugen.")
 
 
 def metrics_add(args, cfg):
@@ -356,6 +391,15 @@ def main(argv=None):
         fail(ClipError(f"Datei nicht zugänglich: {error.filename or error}",
                        "Ist sie noch in Excel oder im Player geöffnet? Schließen und den Befehl wiederholen."))
         return 1
+    except Exception as error:  # a bug: say so in one line and keep the details for the report
+        log = args.data / "letzter-fehler.txt"
+        try:
+            args.data.mkdir(parents=True, exist_ok=True)
+            log.write_text(traceback.format_exc(), encoding="utf-8")
+        except OSError:
+            log = "nicht gespeichert"
+        fail(ClipError(f"Unerwarteter Fehler ({type(error).__name__}: {error}).", f"Details für die Fehlersuche: {log}"))
+        return 1
     except KeyboardInterrupt:
-        print("Abgebrochen. Fertige Teile bleiben erhalten, derselbe Befehl macht dort weiter.", file=sys.stderr)
+        print("Abgebrochen. Denselben Befehl wiederholen: fertige Transkript-Teile bleiben, ein halber Export wird neu erzeugt.", file=sys.stderr)
         return 130
