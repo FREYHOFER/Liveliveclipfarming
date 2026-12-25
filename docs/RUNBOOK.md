@@ -28,7 +28,7 @@ Lange Aufnahmen werden in Stücken von etwa fünf Minuten transkribiert. Nach ei
 
 Aufnahme verschoben oder umbenannt? `.\farm analyze` noch einmal damit starten. Das Transkript bleibt erhalten, nur der Ort wird neu gemerkt.
 
-Bei wenig Arbeitsspeicher: andere Programme schließen oder `--model tiny` (schneller, mehr Fehler). `.\farm doctor` zeigt den freien Speicher.
+Bei wenig Arbeitsspeicher: andere Programme schließen oder `--model tiny` (schneller, mehr Fehler). `.\farm doctor` zeigt den freien Speicher. Gemessen mit `small` auf einem ausgelasteten Laptop (2 Kerne, 8 GB): 19 s Video in 26 s, dabei sank der freie Speicher von 0,9 auf 0,3 GB. Für lange Aufnahmen sollten mindestens 1,5 GB frei sein.
 
 **Text korrigieren.** `transcript.srt` im Projektordner im Editor ändern und speichern. Nur den Text ändern, die Zeiten stehen lassen. Unveränderte Wörter behalten ihre gemessene Zeit. `.\farm candidates` bewertet neu, `export` übernimmt die Korrektur ohnehin. Unsicher erkannte Wörter listet `kandidaten.md` auf. Wiederkehrende Fehler gehören als feste Korrektur in `clipfarm.toml`.
 
