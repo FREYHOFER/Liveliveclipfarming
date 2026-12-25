@@ -8,6 +8,7 @@ schnitt/<project>/            one folder per recording, named after file name an
 daten/                        numbers and learned weights, independent of the large folders above
 """
 from datetime import datetime
+import os
 from pathlib import Path
 import re
 
@@ -16,6 +17,7 @@ from .errors import InputProblem, NoAudio, NoSpeech, UsageProblem
 from .posting import german
 from .text import apply_edits, clean, parse_cues, sentences, slug, snap, text_of, to_srt
 
+LONGEST_PATH = 259 if os.name == "nt" else 4000
 
 def minutes(seconds):
     return f"{int(seconds // 60)}:{seconds % 60:04.1f}".replace(".", ",")
@@ -30,6 +32,7 @@ def analyze(source, out, cfg, kind="auto", transcript=None, download=False, redo
     project = next(iter(sorted(out.glob(f"*-{mark[:6]}"))), out / f"{slug(source.stem)}-{mark[:6]}")
     if (project / "transcript.json").is_file() and not (redo or transcript or kind != "auto"):
         say("  Transkript vorhanden, bewerte neu.")
+        found_at(project, source)
         rescore(project, cfg)
         return project
 
@@ -84,6 +87,13 @@ def analyze(source, out, cfg, kind="auto", transcript=None, download=False, redo
     partial.unlink(missing_ok=True)
     rescore(project, cfg)
     return project
+
+
+def found_at(project, source):
+    """A recording that was moved or renamed is exported from its new place."""
+    recording = manifest.read(project / "aufnahme.json")
+    if recording["path"] != str(source):
+        manifest.write(project / "aufnahme.json", recording | {"name": source.name, "path": str(source)})
 
 
 def keep_edits(project):
@@ -258,6 +268,10 @@ def export(project, cfg, data, pick=1, span=None, test="style", hypothesis=None,
     findings = manifest.problems(result)
     if findings:
         raise UsageProblem("Der Test ist nicht schlüssig: " + " ".join(findings))
+    longest = max(len(str((folder / e["cover"]).resolve())) for e in entries)
+    if longest > LONGEST_PATH:  # FFmpeg would only say "No such file or directory", after minutes of rendering
+        raise UsageProblem(f"Der Speicherpfad ist zu lang: {longest} Zeichen, erlaubt sind {LONGEST_PATH}.",
+                           "Den ganzen Ordner an einen kürzeren Ort verschieben, z. B. C:\\clipfarm, dann analyze wiederholen.")
     if dry_run:
         return result
 

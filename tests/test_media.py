@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from clipfarm import demo, media, pipeline, render, transcripts
+from clipfarm import demo, manifest, media, pipeline, render, transcripts
 from clipfarm.cli import main
 from clipfarm.errors import InputProblem, ToolMissing
 from tests.helpers import settings
@@ -169,8 +169,17 @@ class TestRecordings(unittest.TestCase):
         self.assertIn("Details:", out)
         (inbox / "b-gut.mp4").rename(inbox / "c-neuer-name.mp4")
         self.assertIn("c-neuer-name.mp4: schon ausgewertet als b-gut-", self.run_cli(*args)[1])
-        self.run_cli("analyze", inbox / "c-neuer-name.mp4", "--min", 3, "--max", 7)
-        self.assertEqual(len(list((self.tmp / self._testMethodName / "schnitt").iterdir())), 1)
+        self.assertEqual(self.known_path(), (inbox / "c-neuer-name.mp4").resolve())
+        (inbox / "c-neuer-name.mp4").rename(inbox / "d-verschoben.mp4")
+        self.run_cli("analyze", inbox / "d-verschoben.mp4", "--min", 3, "--max", 7)
+        self.assertEqual(self.known_path(), (inbox / "d-verschoben.mp4").resolve())
+        with mock.patch.object(pipeline, "LONGEST_PATH", 60):
+            self.expect(2, "Speicherpfad ist zu lang", "export", "--dry-run")
+
+    def known_path(self):
+        """Where the one and only project expects its recording."""
+        project, = (self.tmp / self._testMethodName / "schnitt").iterdir()
+        return Path(manifest.read(project / "aufnahme.json")["path"])
 
 
 if __name__ == "__main__":

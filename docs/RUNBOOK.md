@@ -26,6 +26,8 @@ Reihenfolge der Transkriptquellen: `--transcript`, dann eine `.srt`, `.vtt` oder
 
 Lange Aufnahmen werden in Stücken von etwa fünf Minuten transkribiert. Nach einem Abbruch macht derselbe Befehl beim nächsten Stück weiter.
 
+Aufnahme verschoben oder umbenannt? `.\farm analyze` noch einmal damit starten. Das Transkript bleibt erhalten, nur der Ort wird neu gemerkt.
+
 Bei wenig Arbeitsspeicher: andere Programme schließen oder `--model tiny` (schneller, mehr Fehler). `.\farm doctor` zeigt den freien Speicher.
 
 **Text korrigieren.** `transcript.srt` im Projektordner im Editor ändern und speichern. Nur den Text ändern, die Zeiten stehen lassen. Unveränderte Wörter behalten ihre gemessene Zeit. `.\farm candidates` bewertet neu, `export` übernimmt die Korrektur ohnehin. Unsicher erkannte Wörter listet `kandidaten.md` auf. Wiederkehrende Fehler gehören als feste Korrektur in `clipfarm.toml`.
@@ -108,7 +110,7 @@ Die Safe Zone hält oben 270, unten 672 und seitlich 120 Pixel frei. Das sind Ri
 | --- | --- | --- |
 | 0 | alles in Ordnung | |
 | 1 | mehrere verschiedene Fehler im Ordner, oder Datei gesperrt | Meldungen lesen, Excel oder Player schließen |
-| 2 | falscher Befehl, unbekannter Vorschlag, fehlerhafte Einstellung | steht in der Meldung |
+| 2 | falscher Befehl, unbekannter Vorschlag, fehlerhafte Einstellung, zu langer Speicherpfad | steht in der Meldung |
 | 3 | Aufnahme fehlt, ist beschädigt, zu kurz oder wird noch geschrieben | neu übertragen |
 | 4 | FFmpeg fehlt | `.\farm setup` |
 | 5 | keine oder stumme Tonspur | Mikrofon in der Aufnahme-App einschalten |

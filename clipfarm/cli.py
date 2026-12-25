@@ -198,6 +198,7 @@ def analyze(args, cfg):
         try:
             known = None if args.redo else done.get(media.fingerprint(media.check_file(file)))
             if known:
+                pipeline.found_at(args.out / known, file.resolve())
                 line(f"{file.name}: schon ausgewertet als {known}")
                 continue
             line(f"{file.name}")

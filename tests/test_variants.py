@@ -22,6 +22,7 @@ class TestOneVariable(unittest.TestCase):
                 self.assertEqual([f for f in variants.FIELDS if a[f] != b[f]], [info["field"]])
                 self.assertEqual((a["id"], b["id"]), ("A", "B"))
                 self.assertGreater(len(variants.hypothesis(test, [a, b])), 40)
+        self.assertIn("“ statt ohne Überschrift bleiben", variants.hypothesis("headline", self.build("headline")))
 
     def test_two_changes_or_none_are_refused(self):
         a, b = self.build("style")

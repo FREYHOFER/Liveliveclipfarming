@@ -104,7 +104,7 @@ def build(said, words, duration, test, cfg, values=None, title=None, style=None,
     elif test == "headline":
         texts = [None if v.strip() == "-" else v.strip() for v in values or ["-", hook]]
         rows = [({"title": t}, said) for t in texts]
-        shown = [f"„{t}“" if t else "keine" for t in texts]
+        shown = [f"„{t}“" if t else "ohne Überschrift" for t in texts]
     else:
         tried = cfg["learned"]["tests"]
         fresh = min((s for s in allowed if s != favourite), key=lambda s: tried.get(s, 0))

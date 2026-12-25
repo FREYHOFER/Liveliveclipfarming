@@ -11,6 +11,7 @@ import re
 import wave
 
 from .errors import InputProblem, TranscriberMissing
+from .manifest import write
 from .text import join_tokens, norm, parse_cues, sentences, spread, text_of
 
 SIDECARS = (".srt", ".vtt", ".json")
@@ -155,8 +156,7 @@ class WhisperTranscriber:
                 language = language or info.language
                 done.append([w | {"start": w["start"] + a, "end": w["end"] + a} for w in words])
                 if self.progress and len(parts) > 1:
-                    self.progress.write_text(json.dumps({"model": self.model, "language": language, "done": done}),
-                                             encoding="utf-8")
+                    write(self.progress, {"model": self.model, "language": language, "done": done})
         return {"provider": f"faster-whisper:{Path(self.model).name}", "language": language, "synthetic": False,
                 "words": [w for part in done for w in part]}
 

@@ -72,7 +72,7 @@ Zwischen den Varianten unterscheidet sich immer genau eine Sache. Das erzwingt d
 
 ## Stand der Prüfung (25.12.2026)
 
-Geprüft mit künstlichem Material: der ganze Ablauf, Whisper offline mit deutscher Computerstimme, alle drei Stile im fertigen Bild, beschädigte und stumme Dateien.
+Geprüft mit künstlichem Material: der ganze Ablauf, die Einrichtung auf einem frischen Windows, Whisper offline mit deutscher Computerstimme, alle drei Stile im fertigen Bild, beschädigte und stumme Dateien.
 
 **Ungeprüft: echte Stimmen, Nebengeräusche, mehrere Sprecher, lange Aufnahmen am Stück, echte iPhone-Dateien und die Wirkung der Hook-Punkte.** Die Punkte sind eine nachvollziehbare Heuristik, keine Vorhersage.
 
