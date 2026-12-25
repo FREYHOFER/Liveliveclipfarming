@@ -4,9 +4,10 @@ from pathlib import Path
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 
-from auto_clip import captions, headline, process, select, sentences
+from auto_clip import captions, headline, join_tokens, process, select, sentences
 
 
 def speech(text, start=0.0, step=0.4):
@@ -36,6 +37,13 @@ class TestSelection(unittest.TestCase):
         self.assertEqual(len(sentences(speech("a b") + speech("c d", 5))), 2)
         self.assertTrue(select(speech(" ".join(["wort"] * 100)), 5, 10))
         self.assertEqual(select([], 5, 10), [])
+
+    def test_continuation_tokens_are_joined(self):
+        tokens = [SimpleNamespace(word=w, start=i, end=i + 1)
+                  for i, w in enumerate([" Die", " E", "-Mail", " 50", "%"])]
+        words = join_tokens(tokens)
+        self.assertEqual([w["word"] for w in words], ["Die", "E-Mail", "50%"])
+        self.assertEqual((words[1]["start"], words[1]["end"]), (1.0, 3.0))
 
     def test_headline_is_capitalized(self):
         self.assertEqual(headline(speech("warum das? Darum.")), "Warum das?")

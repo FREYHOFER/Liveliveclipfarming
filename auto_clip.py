@@ -209,11 +209,24 @@ def render(source, destination, subtitles, start, end):
         destination.hardlink_to(tmp / "out.mp4")
 
 
+def join_tokens(tokens):
+    """Whisper marks a new word with a leading space; "E" + "-Mail" or "50" + "%" is one word."""
+    words = []
+    for token in tokens:
+        text = token.word.strip()
+        if not text:
+            continue
+        if words and not token.word[0].isspace():
+            words[-1].update(word=words[-1]["word"] + text, end=float(token.end))
+        else:
+            words.append({"word": text, "start": float(token.start), "end": float(token.end)})
+    return words
+
+
 def transcribe(source, model, language=None):
     segments, info = model.transcribe(str(source), word_timestamps=True, vad_filter=True,
                                       language=language)
-    words = [{"word": w.word.strip(), "start": float(w.start), "end": float(w.end)}
-             for s in segments for w in s.words or [] if w.word.strip()]
+    words = join_tokens(w for s in segments for w in s.words or [])
     return {"duration": float(info.duration), "language": info.language, "words": words}
 
 
