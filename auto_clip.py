@@ -1,7 +1,9 @@
 """Inbox -> Whisper word timestamps -> hook scoring -> 9:16 clips with karaoke captions.
 
 python auto_clip.py INBOX OUTPUT            (INBOX: folder or single video)
-Every clip is rendered twice: A = captions only, B = captions plus animated headline.
+Every clip is rendered twice for Trial Reels, differing in one thing (--ab):
+headline: A = captions only, B = captions plus animated headline.
+entry:    A = from the first word, B = starts at the strongest later sentence; no headline.
 Everything runs locally; nothing is uploaded or published.
 """
 import argparse
@@ -231,7 +233,20 @@ def transcribe(source, model, language=None):
     return {"duration": float(info.duration), "language": info.language, "words": words}
 
 
-def process(source, folder, transcript, minimum=10, maximum=30, top=3):
+def highlight(words, minimum):
+    """Strongest later sentence start that still leaves at least `minimum` seconds, or None."""
+    best, offset = None, 0
+    for part in sentences(words)[:-1]:
+        offset += len(part)
+        rest = trim_filler(words[offset:])
+        if rest[-1]["end"] - rest[0]["start"] >= minimum:
+            points = score(rest)[0]
+            if best is None or points > best[0]:
+                best = (points, rest)
+    return best and best[1]
+
+
+def process(source, folder, transcript, minimum=10, maximum=30, top=3, ab="headline"):
     """Write clips, captions source data and a render_cut-compatible cut list into folder."""
     duration = duration_of(source) or transcript["duration"]
     words = [dict(w, end=min(w["end"], duration)) for w in transcript["words"] if w["start"] < duration]
@@ -242,17 +257,28 @@ def process(source, folder, transcript, minimum=10, maximum=30, top=3):
     cuts = []
     for number, clip in enumerate(chosen, 1):
         spoken = clip["words"]
-        start = max(0.0, spoken[0]["start"] - 0.15)
-        end = min(duration, spoken[-1]["end"] + 0.35)
-        bounds({"start": start, "end": end}, duration)
+        def span(said):
+            a, b = max(0.0, said[0]["start"] - 0.15), min(duration, said[-1]["end"] + 0.35)
+            bounds({"start": a, "end": b}, duration)
+            return a, b
+
+        start, end = span(spoken)
         title = headline(spoken)
-        for variant, shown in (("A", None), ("B", title)):
+        later = highlight(spoken, minimum / 2) if ab == "entry" else None
+        if ab == "entry" and not later:
+            print(f"clip{number:02}: no later entry point, using headline A/B")
+        test = "entry" if later else "headline"
+        variants = {"A": (spoken, None), "B": (later, None) if later else (spoken, title)}
+        files, starts = {}, {}
+        for variant, (said, shown) in variants.items():
             target = folder / f"clip{number:02}_{variant}.mp4"
             target.unlink(missing_ok=True)  # leftovers of an interrupted run
-            render(source, target, captions(spoken, start, end, shown), start, end)
+            a, b = span(said)
+            render(source, target, captions(said, a, b, shown), a, b)
+            files[variant], starts[variant] = target.name, a
         cuts.append({"start": start, "end": end, "score": clip["score"], "reasons": clip["reasons"],
-                     "headline": title, "text": text_of(spoken),
-                     "files": {"A": f"clip{number:02}_A.mp4", "B": f"clip{number:02}_B.mp4"}})
+                     "headline": title, "text": text_of(spoken), "test": test,
+                     "files": files, "starts": starts})
     listing = folder / "schnittliste.json"  # written last: marks the recording as done
     listing.write_text(json.dumps({"source": source.name, "duration": duration, "cuts": cuts,
                                    "draft": cuts[0]}, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -262,6 +288,7 @@ def process(source, folder, transcript, minimum=10, maximum=30, top=3):
 def write_manifest(output, runs):
     """One file per run listing every exported clip; runs = [(source, folder, cuts), ...]."""
     entries = [{"clip": f"{folder.name}/{name}", "variant": variant, "hook": cut["headline"],
+                "test": cut["test"], "start": cut["starts"][variant], "end": cut["end"],
                 "source": str(source.resolve())}
                for source, folder, cuts in runs for cut in cuts for variant, name in cut["files"].items()]
     target = output / f"manifest_{datetime.now():%Y%m%d-%H%M%S-%f}.json"
@@ -273,8 +300,11 @@ def inbox_files(inbox):
     if inbox.is_file():
         return [inbox]
     if not inbox.is_dir():
-        raise ValueError("Inbox not found")
-    return sorted(p for p in inbox.iterdir() if p.is_file() and p.suffix.lower() in VIDEO)
+        raise ValueError(f"Inbox not found: {inbox}")
+    files = sorted(p for p in inbox.iterdir() if p.is_file() and p.suffix.lower() in VIDEO)
+    if not files:
+        raise ValueError(f"No video files ({', '.join(sorted(VIDEO))}) in {inbox}")
+    return files
 
 
 def main(argv=None):
@@ -286,6 +316,8 @@ def main(argv=None):
     parser.add_argument("--min", type=float, default=10, dest="minimum")
     parser.add_argument("--max", type=float, default=30, dest="maximum")
     parser.add_argument("--top", type=int, default=3)
+    parser.add_argument("--ab", choices=("headline", "entry"), default="headline",
+                        help="what variant B changes (default: headline)")
     args = parser.parse_args(argv)
     if not (0 < args.minimum <= args.maximum < math.inf and args.top > 0):
         parser.error("Need 0 < --min <= --max and --top > 0")
@@ -308,7 +340,7 @@ def main(argv=None):
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "transcript.json").write_text(
                 json.dumps(transcript, ensure_ascii=False, indent=1), encoding="utf-8")
-            cuts = process(source, folder, transcript, args.minimum, args.maximum, args.top)
+            cuts = process(source, folder, transcript, args.minimum, args.maximum, args.top, args.ab)
             runs.append((source, folder, cuts))
             print(f"ok: {source.name} -> {len(cuts)} clip(s) x A/B in {folder}")
         except Exception as error:  # one broken recording must not stop the inbox

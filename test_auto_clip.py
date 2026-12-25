@@ -1,4 +1,6 @@
 """Run with python -m unittest. Synthetic media and words; no model download, no network."""
+from contextlib import redirect_stderr
+from io import StringIO
 import json
 from pathlib import Path
 import shutil
@@ -7,7 +9,8 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 
-from auto_clip import captions, headline, join_tokens, process, select, sentences, write_manifest
+from auto_clip import (captions, headline, highlight, join_tokens, main, process, select, sentences,
+                       write_manifest)
 
 
 def speech(text, start=0.0, step=0.4):
@@ -47,12 +50,29 @@ class TestSelection(unittest.TestCase):
 
     def test_manifest_lists_each_variant_with_hook_and_source(self):
         with TemporaryDirectory() as tmp:
-            cut = {"headline": "Warum?", "files": {"A": "clip01_A.mp4", "B": "clip01_B.mp4"}}
+            cut = {"headline": "Warum?", "test": "entry", "end": 9,
+                   "files": {"A": "clip01_A.mp4", "B": "clip01_B.mp4"}, "starts": {"A": 0, "B": 4}}
             target = write_manifest(Path(tmp), [(Path("talk.mp4"), Path(tmp) / "talk_mp4", [cut])])
             entries = json.loads(target.read_text(encoding="utf-8"))
         self.assertEqual([(e["clip"], e["variant"], e["hook"]) for e in entries],
                          [("talk_mp4/clip01_A.mp4", "A", "Warum?"), ("talk_mp4/clip01_B.mp4", "B", "Warum?")])
         self.assertEqual(Path(entries[0]["source"]).name, "talk.mp4")
+        self.assertEqual([(e["test"], e["start"]) for e in entries], [("entry", 0), ("entry", 4)])
+
+    def test_empty_or_missing_input_fails_loudly(self):
+        with TemporaryDirectory() as tmp:
+            (Path(tmp) / "notes.txt").write_text("x")
+            for inbox, message in ((tmp, "No video files"), (str(Path(tmp) / "nope"), "Inbox not found")):
+                error = StringIO()
+                with redirect_stderr(error), self.assertRaises(SystemExit) as stop:
+                    main([inbox, str(Path(tmp) / "out")])
+                self.assertNotEqual(stop.exception.code, 0)
+                self.assertIn(message, error.getvalue())
+
+    def test_highlight_is_the_strongest_later_sentence(self):
+        words = speech("Heute ist ein Tag. Das war es. Warum kauft niemand dieses Buch?")
+        self.assertEqual(highlight(words, 1)[0]["word"], "Warum")
+        self.assertIsNone(highlight(speech("Nur ein Satz."), 1))
 
     def test_headline_is_capitalized(self):
         self.assertEqual(headline(speech("warum das? Darum.")), "Warum das?")
@@ -85,6 +105,10 @@ class TestRender(unittest.TestCase):
                 self.assertEqual((info[0]["width"], info[0]["height"]), (1080, 1920))
                 self.assertAlmostEqual(float(info[0]["duration"]), cuts[0]["end"] - cuts[0]["start"],
                                        delta=.07)
+
+            cuts = process(src, Path(tmp) / "entry", {"duration": 4, "words": words}, 2, 4, 1, "entry")
+            self.assertEqual(cuts[0]["test"], "entry")
+            self.assertGreater(cuts[0]["starts"]["B"], cuts[0]["starts"]["A"])
 
 
 if __name__ == "__main__":
