@@ -1,0 +1,74 @@
+"""Run with python -m unittest. Synthetic media and words; no model download, no network."""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+
+from auto_clip import captions, headline, process, select, sentences
+
+
+def speech(text, start=0.0, step=0.4):
+    return [{"word": w, "start": start + i * step, "end": start + i * step + step * .9}
+            for i, w in enumerate(text.split())]
+
+
+class TestSelection(unittest.TestCase):
+    def test_hook_beats_plain_statement_and_filler_is_cut(self):
+        words = (speech("Heute ist ein ganz normaler Tag im Laden.")
+                 + speech("Ja, also warum kauft eigentlich niemand dieses Buch?", 10)
+                 + speech("Die Antwort ist wirklich überraschend einfach.", 14))
+        best = select(words, minimum=3, maximum=8, top=1)[0]
+        self.assertEqual(best["words"][0]["word"], "warum")
+        self.assertIn("opens with a question", best["reasons"])
+
+    def test_windows_do_not_overlap_and_respect_limit(self):
+        words = speech(" ".join(["eins zwei drei vier fünf."] * 10))
+        chosen = sorted(select(words, 3, 6, 5), key=lambda c: c["words"][0]["start"])
+        self.assertTrue(chosen)
+        for clip in chosen:
+            self.assertLessEqual(clip["words"][-1]["end"] - clip["words"][0]["start"], 6)
+        for left, right in zip(chosen, chosen[1:]):
+            self.assertLessEqual(left["words"][-1]["end"], right["words"][0]["start"])
+
+    def test_pause_splits_and_long_sentence_survives(self):
+        self.assertEqual(len(sentences(speech("a b") + speech("c d", 5))), 2)
+        self.assertTrue(select(speech(" ".join(["wort"] * 100)), 5, 10))
+        self.assertEqual(select([], 5, 10), [])
+
+    def test_headline_is_capitalized(self):
+        self.assertEqual(headline(speech("warum das? Darum.")), "Warum das?")
+
+    def test_captions_escape_and_stay_relative(self):
+        ass = captions(speech("Hallo {\\b1}Welt", 5), 5, 7, "Titel")
+        self.assertIn("Dialogue: 1,0:00:00.00,0:00:02.00,Title", ass)
+        self.assertNotIn("{\\b1}", ass)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg required")
+class TestRender(unittest.TestCase):
+    def test_vertical_variants_and_cut_list(self):
+        with TemporaryDirectory() as tmp:
+            src, out = Path(tmp) / "talk.mp4", Path(tmp) / "out"
+            subprocess.run([
+                "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=4",
+                "-f", "lavfi", "-i", "sine=frequency=440:duration=4",
+                "-c:v", "libx264", "-c:a", "aac", str(src)
+            ], check=True)
+            words = speech("Warum ist das so? Weil es klappt.", 0.5)
+            cuts = process(src, out, {"duration": 4, "words": words}, 1, 4, 1)
+            data = json.loads((out / "schnittliste.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["draft"], cuts[0])
+            for name in cuts[0]["files"].values():
+                info = json.loads(subprocess.check_output([
+                    "ffprobe", "-v", "error", "-of", "json", "-show_streams", str(out / name)
+                ]))["streams"]
+                self.assertEqual([s["codec_name"] for s in info], ["h264", "aac"])
+                self.assertEqual((info[0]["width"], info[0]["height"]), (1080, 1920))
+                self.assertAlmostEqual(float(info[0]["duration"]), cuts[0]["end"] - cuts[0]["start"],
+                                       delta=.07)
+
+
+if __name__ == "__main__":
+    unittest.main()

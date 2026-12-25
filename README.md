@@ -2,6 +2,29 @@
 
 Aus einem laufenden Livestream entstehen kurze, abspielbare Videos. Wer einen guten Satz auf der Bühne sagt, soll den Clip schon in der Hand haben, während das Event noch läuft.
 
+## Ausführen: Inbox → Hochkant-Clips mit Karaoke-Captions
+
+Einmalig (Windows, Python 3.12):
+
+    python -m venv .venv
+    .venv\Scripts\activate
+    pip install -r requirements.txt
+    static_ffmpeg_paths
+
+`static_ffmpeg_paths` lädt FFmpeg und zeigt den Ordner an. Diesen in den PATH aufnehmen, falls `ffmpeg` nicht schon installiert ist. Dann:
+
+    python auto_clip.py "C:\Pfad\zur\Inbox" schnitt --language de
+
+**Input:** ein lokaler Ordner (auch ein per Google Drive für Desktop synchronisierter, offline verfügbarer) mit fertigen Aufnahmen: MP4, MOV, M4V, WebM oder MKV mit Ton, z. B. die aus Sichtfenster gespeicherten Clips. Keine noch wachsenden Dateien.
+
+**Output** je Aufnahme: `clipNN_A.mp4` (Captions) und `clipNN_B.mp4` (Captions plus animierte Überschrift) in 1080×1920, `schnittliste.json` mit Zeiten, Text, Score und Gründen sowie `transcript.json`. Bereits verarbeitete Aufnahmen werden übersprungen. `--min`, `--max`, `--top` steuern Länge und Anzahl, `--model` die Whisper-Größe. Das Modell wird beim ersten Lauf heruntergeladen; die Aufnahmen bleiben lokal. Nichts wird veröffentlicht.
+
+Die Auswahl ist eine nachvollziehbare Heuristik (Frage, Hook-Wörter, Zahl, Satzende, Sprechdichte), keine Performance-Vorhersage. Füllwörter am Anfang werden abgeschnitten. Der Zuschnitt ist mittig und verfolgt keine Gesichter. Vor dem Posten jeden Clip ansehen.
+
+Manuell nachschneiden (ohne Captions): `python render_cut.py aufnahme.mp4 schnitt/.../schnittliste.json neu.mp4 --cut 2`
+
+Tests: `python -m unittest -q`
+
 ## Demo beim AI Day · 30. November 2026
 
 Unser Test ist der eigene Zwei-Minuten-Pitch. Während wir sprechen, nimmt ein Laptop Bild und Ton auf. Einen prägnanten Satz sagen wir bewusst in der ersten Minute. So kann der erste Clip schon während der zweiten Minute entstehen. Erfolg heißt: Direkt nach dem letzten Satz drücken wir auf Play und das Publikum hört eine vollständige Aussage aus dem Pitch, den es gerade gesehen hat.
