@@ -14,7 +14,7 @@ import re
 from . import manifest, media, metrics, posting, render, scoring, transcripts, variants
 from .errors import InputProblem, NoAudio, NoSpeech, UsageProblem
 from .posting import german
-from .text import apply_edits, clean, parse_cues, sentences, slug, text_of, to_srt
+from .text import apply_edits, clean, parse_cues, sentences, slug, snap, text_of, to_srt
 
 
 def minutes(seconds):
@@ -26,7 +26,8 @@ def analyze(source, out, cfg, kind="auto", transcript=None, download=False, redo
     source = media.check_file(source).resolve()
     info = media.probe(source)
     mark = media.fingerprint(source)
-    project = out / f"{slug(source.stem)}-{mark[:6]}"
+    # The same recording under a new file name keeps its project.
+    project = next(iter(sorted(out.glob(f"*-{mark[:6]}"))), out / f"{slug(source.stem)}-{mark[:6]}")
     if (project / "transcript.json").is_file() and not (redo or transcript or kind != "auto"):
         say("  Transkript vorhanden, bewerte neu.")
         rescore(project, cfg)
@@ -57,6 +58,8 @@ def analyze(source, out, cfg, kind="auto", transcript=None, download=False, redo
             warnings.append("Das Bild ist in der Mitte der Aufnahme schwarz.")
         if info["gps"]:
             warnings.append("Die Aufnahme enthält GPS-Daten. Die Exporte enthalten sie nicht, das Original schon.")
+        if info["tracks"] > 1:
+            warnings.append(f"Die Aufnahme hat {info['tracks']} Tonspuren, benutzt wird nur die erste.")
         if info["hdr"]:
             warnings.append("HDR-Aufnahme: Farben werden umgerechnet, der Export dauert länger.")
         settings = cfg["transcript"]
@@ -65,7 +68,8 @@ def analyze(source, out, cfg, kind="auto", transcript=None, download=False, redo
         result = adapter.transcribe(sound, settings["language"] or None)
     finally:
         wav.unlink(missing_ok=True)
-    words, invented = transcripts.drop_invented(clean(result["words"], duration, settings["corrections"]))
+    words = clean(snap(result["words"], sound["silences"]), duration, settings["corrections"])
+    words, invented = transcripts.drop_invented(words)
     warnings += [f"Vermutlich von Whisper erfunden und entfernt: „{s}“" for s in invented]
     if len(words) < 3:
         raise NoSpeech("Keine Sprache erkannt." if not words else f"Nur {len(words)} Wörter erkannt, das reicht nicht.",

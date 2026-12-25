@@ -27,6 +27,9 @@ class TestScore(unittest.TestCase):
         self.assertEqual(hook("Fehlern begegnet man täglich."), "„fehlern“")
         self.assertEqual(hook("Stell dir das vor."), "„stell dir“")
 
+    def test_tiny_questions_do_not_count_as_a_hook(self):
+        self.assertEqual(scoring.judge(speech("Okay? Dann fangen wir mal an."), settings())["question"][0], 0)
+
     def test_unclear_reference_costs_points_unless_it_is_a_hook(self):
         def lost(text):
             return scoring.judge(speech(text), settings())["backref"][0]

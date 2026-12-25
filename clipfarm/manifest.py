@@ -85,7 +85,10 @@ def problems(manifest, folder=None):
 
 
 def read(path):
-    return json.loads(path.read_text(encoding="utf-8"))
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise UsageProblem(f"{path} ist beschädigt: {error}", "Datei löschen und den Schritt wiederholen.") from error
 
 
 def write(path, data):

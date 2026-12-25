@@ -8,7 +8,7 @@ from unittest import mock
 
 from clipfarm import transcripts
 from clipfarm.errors import InputProblem, TranscriberMissing
-from clipfarm.text import apply_edits, clean, headline, join_tokens, parse_cues, sentences, slug, spread, text_of, to_srt
+from clipfarm.text import apply_edits, clean, headline, join_tokens, parse_cues, sentences, slug, snap, spread, text_of, to_srt
 from tests.helpers import speech
 
 
@@ -41,6 +41,14 @@ class TestClean(unittest.TestCase):
     def test_corrections_keep_punctuation(self):
         words = clean(speech("„Klipp“, sagt der Klipp-Schneider: klipp!"), corrections={"Klipp": "Clip"})
         self.assertEqual(text_of(words), "„Clip“, sagt der Klipp-Schneider: Clip!")
+
+
+class TestSnap(unittest.TestCase):
+    def test_stretched_words_return_to_the_measured_sound(self):
+        words = [{"word": w, "start": a, "end": b} for w, a, b in (("Eins.", 0, 2), ("Zwei", 2, 4), ("leise", 6.1, 6.4))]
+        moved = snap(words, [[.5, 3.5], [6, 7]])
+        self.assertEqual([(w["start"], w["end"]) for w in moved], [(0, .55), (3.45, 4), (6.1, 6.4)])
+        self.assertEqual(snap(words, []), words)
 
 
 class TestSubtitles(unittest.TestCase):

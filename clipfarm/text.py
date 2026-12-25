@@ -1,4 +1,5 @@
 """Words, sentences and timings. A word is {"word", "start", "end"} in seconds since the recording started."""
+from bisect import bisect
 from difflib import SequenceMatcher
 import math
 import re
@@ -150,6 +151,23 @@ def clean(words, duration=None, corrections=None):
         before, core, after = re.fullmatch(r"(\W*)(.*?)(\W*)", text, re.S).groups()
         item = {"word": before + fixes.get(core.lower(), core) + after, "start": round(start, 3), "end": round(end, 3)}
         out.append(item | ({"p": word["p"]} if "p" in word else {}))
+    return out
+
+
+def snap(words, silences, least=0.12, air=0.05):
+    """Recognisers stretch words across neighbouring pauses; pull their edges back to where sound was measured."""
+    begins, out = [a for a, _ in silences], []
+    for word in words:
+        start, end = word["start"], word["end"]
+        i = bisect(begins, end) - 1
+        while i >= 0 and silences[i][1] > word["start"]:
+            a, b = silences[i]
+            if a <= start and b + least < end:
+                start = max(start, round(b - air, 3))
+            elif start + least < a and b >= end:
+                end = min(end, round(a + air, 3))
+            i -= 1
+        out.append(word | {"start": start, "end": end})
     return out
 
 

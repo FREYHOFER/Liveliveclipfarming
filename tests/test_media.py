@@ -167,7 +167,10 @@ class TestRecordings(unittest.TestCase):
         self.assertEqual(code, 3)
         self.assertIn("a-kaputt.mp4", err)
         self.assertIn("Details:", out)
-        self.assertIn("b-gut.mp4: schon ausgewertet", self.run_cli(*args)[1])
+        (inbox / "b-gut.mp4").rename(inbox / "c-neuer-name.mp4")
+        self.assertIn("c-neuer-name.mp4: schon ausgewertet als b-gut-", self.run_cli(*args)[1])
+        self.run_cli("analyze", inbox / "c-neuer-name.mp4", "--min", 3, "--max", 7)
+        self.assertEqual(len(list((self.tmp / self._testMethodName / "schnitt").iterdir())), 1)
 
 
 if __name__ == "__main__":

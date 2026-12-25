@@ -60,7 +60,7 @@ def judge(words, cfg, filler_cut=False):
     low, high = clip["ideal_s"]
     fits = 1 - max((low - length) / max(low - clip["min_s"], 0.1), (length - high) / max(clip["max_s"] - high, 0.1), 0)
     rate = len(words) / length
-    question = opening.rstrip("\"'“”«»)").endswith("?")
+    question = opening.rstrip("\"'“”«»)").endswith("?") and len(opening.split()) > 2  # not "Okay?"
     first = norm(words[0]["word"])
     lost = first in BACKREF and not hook and not question
     return {

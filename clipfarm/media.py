@@ -73,6 +73,7 @@ def probe(source):
         "duration": int(length[1]) * 3600 + int(length[2]) * 60 + float(length[3]) if length else None,
         "width": width, "height": height, "fps": float(fps[1]) if fps else None,
         "video": re.search(r"Video: (\w+)", picture)[1], "audio": sound[1] if sound else None,
+        "tracks": len(re.findall(r"Stream #.*: Audio:", log)),
         "hdr": bool(re.search(r"arib-std-b67|smpte2084", picture)),
         "gps": bool(re.search(r"^\s*(?:location|com\.apple\.quicktime\.location\.ISO6709)[\w-]*\s*:", log, re.M | re.I)),
     }

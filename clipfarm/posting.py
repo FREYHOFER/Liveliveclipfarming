@@ -1,10 +1,7 @@
 """posting.md: everything needed to post by hand. This program has no code that could publish anything."""
 from . import typed
 from .manifest import blockers
-from .variants import TESTS
-
-METRICS = {"hold3": "Anteil über 3 Sekunden", "watch_s": "durchschnittliche Wiedergabedauer",
-           "engagement": "Interaktionen je 1000 Views"}
+from .variants import METRICS, TESTS
 
 
 def german(number, digits=1):

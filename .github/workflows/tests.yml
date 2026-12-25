@@ -1,0 +1,36 @@
+# Runs on a clean Windows machine with synthetic material only. Free for public repositories, needs no secrets.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Einrichtung wie im README
+        shell: pwsh
+        run: |
+          .\farm setup
+          if ($LASTEXITCODE -notin 0, 6) { exit 1 }  # 6 = only the speech model is missing
+          exit 0
+      - name: ffprobe für die Tests der ersten Version
+        shell: pwsh
+        run: |
+          .venv\Scripts\python -m pip install --quiet static-ffmpeg
+          $tools = .venv\Scripts\python -c "from static_ffmpeg import run; print(run.get_or_fetch_platform_executables_else_raise()[0])" | Select-Object -Last 1
+          Split-Path $tools | Out-File -Append $env:GITHUB_PATH
+      - name: Tests
+        run: .venv\Scripts\python -W ignore::ResourceWarning -m unittest -v
+      - name: Probelauf
+        run: .\farm demo

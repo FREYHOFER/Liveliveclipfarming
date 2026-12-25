@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
 from clipfarm import captions, demo, manifest, media, metrics, transcripts
 from clipfarm.cli import main
@@ -69,10 +70,34 @@ class TestFlow(unittest.TestCase):
         metrics.register(self.data, m)
         for v, hold in zip(m["variants"], (50, 65)):
             self.cli("metrics", "add", v["metrics_id"], "--platform", "instagram", "--hours", 72, "--views", 800, "--hold3", hold)
-        self.assertIn("B liegt bei hold3 30% vorn", self.cli("metrics", "show"))
+        self.assertIn("B liegt 30 % vorn (Anteil über 3 Sekunden)", self.cli("metrics", "show"))
         self.assertIn("Nur Vorschau", self.cli("learn"))
         self.cli("learn", "--apply")
         self.assertEqual(len(manifest.read(self.data / "gelernt.json")["evidence"]), 1)
+
+    def test_review_in_the_terminal(self):
+        from tests.test_manifest_and_metrics import example
+        folder = self.out / "talk-abc123" / "c01-style"
+        folder.mkdir(parents=True)
+        for name in ("A.mp4", "A.jpg", "B.mp4", "B.jpg"):
+            (folder / name).write_bytes(b"x")
+        manifest.write(folder / "manifest.json", example())
+        terminal = mock.Mock(isatty=lambda: True)
+        with mock.patch("sys.stdin", terminal), mock.patch("builtins.input", side_effect=["j"] * 2 + ["n", "Kundin"] + ["j"] * 3 + ["Paul"]):
+            self.assertIn("voices: Problem: Kundin", self.cli("review", code=10))
+        with mock.patch("sys.stdin", terminal), mock.patch("builtins.input", side_effect=["j"] * 6 + ["Paul"]):
+            self.assertIn("Freigegeben von Paul", self.cli("review", "talk"))
+        self.assertIn("**FREIGEGEBEN** von Paul", (folder / "posting.md").read_text(encoding="utf-8"))
+        (folder / "B.mp4").unlink()
+        self.assertIn("Datei fehlt: B.mp4", self.cli("review", code=3))
+
+    def test_damaged_and_locked_files_are_explained(self):
+        self.data.mkdir()
+        (self.data / "gelernt.json").write_text("{", encoding="utf-8")
+        self.assertIn("ist beschädigt", self.cli("learn", code=2))
+        self.assertIn("Noch kein ausgewerteter Test", self.cli("--no-learned", "learn"))
+        with mock.patch.object(metrics, "rows", side_effect=PermissionError(13, "gesperrt", "metriken.csv")):
+            self.assertIn("in Excel", self.cli("--no-learned", "metrics", "show", code=1))
 
     def test_usage_mistakes(self):
         self.assertIn("Noch kein Projekt", self.cli("export", code=2))

@@ -192,12 +192,13 @@ def analyze(args, cfg):
     files = sorted(p for p in args.source.iterdir() if p.is_file() and p.suffix.lower() in media.VIDEO)
     if not files:
         raise InputProblem(f"Keine Videos in {args.source.resolve()}.", "Möglich: " + ", ".join(sorted(media.VIDEO)))
-    done = {manifest.read(p / "aufnahme.json")["fingerprint"] for p in pipeline.projects(args.out)}
+    done = {manifest.read(p / "aufnahme.json")["fingerprint"]: p.name for p in pipeline.projects(args.out)}
     codes = []
     for file in files:  # one broken recording must not stop the others
         try:
-            if not args.redo and media.fingerprint(media.check_file(file)) in done:
-                line(f"{file.name}: schon ausgewertet")
+            known = None if args.redo else done.get(media.fingerprint(media.check_file(file)))
+            if known:
+                line(f"{file.name}: schon ausgewertet als {known}")
                 continue
             line(f"{file.name}")
             show(pipeline.analyze(file, args.out, cfg, **options))
@@ -300,8 +301,8 @@ def metrics_show(args, cfg, only=None):
             line(f"  Gewinner von Hand: {experiment['winner']['variant']} {experiment['winner']['reason']}")
         results = metrics.evaluate(experiment, table, cfg["decision"])
         for r in results:
-            numbers = ", ".join(f"{k} {v:g}" for k, v in r["values"].items())
-            line(f"  {r['platform']}: {r['why']}" + (f" ({r['metric']}: {numbers})" if numbers else ""))
+            numbers = ", ".join(f"{k} = {v:g}" for k, v in r["values"].items())
+            line(f"  {r['platform']}: {r['why']}" + (f" {numbers}" if numbers else ""))
         if not results:
             line("  Noch keine Zahlen.")
     return 0
@@ -317,7 +318,7 @@ def learn(args, cfg):
     if not found["evidence"]:
         line("Noch kein ausgewerteter Test. Zahlen eintragen mit: python -m clipfarm metrics add ...")
     for e in found["evidence"]:
-        line(f"  {e['experiment']} ({e['variable']}): {e['b']} gegen {e['a']} {e['gain']:+.0%}" + (" (von Hand)" if e["manual"] else ""))
+        line(f"  {e['experiment']} ({e['variable']}): {e['b']} gegen {e['a']} {100 * e['gain']:+.0f} %" + (" (von Hand)" if e["manual"] else ""))
     from .scoring import LABELS
     for key, factor in found["criteria"].items():
         line(f"  Hook-Kriterium „{LABELS[key]}“: Gewicht x {german(factor, 2)}")
@@ -350,6 +351,10 @@ def main(argv=None):
     except ClipError as error:
         fail(error)
         return error.code
+    except OSError as error:
+        fail(ClipError(f"Datei nicht zugänglich: {error.filename or error}",
+                       "Ist sie noch in Excel oder im Player geöffnet? Schließen und den Befehl wiederholen."))
+        return 1
     except KeyboardInterrupt:
         print("Abgebrochen. Fertige Teile bleiben erhalten, derselbe Befehl macht dort weiter.", file=sys.stderr)
         return 130

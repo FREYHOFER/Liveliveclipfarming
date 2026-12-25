@@ -4,6 +4,7 @@ import math
 
 from .errors import UsageProblem
 from .manifest import now, read, write
+from .variants import METRICS
 
 COLUMNS = ["recorded_at", "metrics_id", "platform", "hours", "views", "watch_s", "hold3", "likes", "shares", "follows",
            "comments", "url", "note"]
@@ -112,7 +113,7 @@ def evaluate(experiment, table, rules):
         spread = max(row["hours"] for row in mine) - min(row["hours"] for row in mine)
         metric = next((m for m in experiment["metrics"] if all(value(r, m, rules) for r in mine)), None)
         if not metric:
-            result["why"] = f"Für jede Variante wird {' oder '.join(experiment['metrics'])} größer als 0 gebraucht."
+            result["why"] = f"Für jede Variante fehlt: {' oder '.join(METRICS[m] for m in experiment['metrics'])}."
             continue
         found = {v["id"]: value(row, metric, rules) for v, row in zip(experiment["variants"], mine)}
         order = sorted(found, key=found.get, reverse=True)
@@ -123,9 +124,9 @@ def evaluate(experiment, table, rules):
         elif spread > rules["max_hours_apart"]:
             result["why"] = f"Messzeitpunkte liegen {spread:g} Stunden auseinander."
         elif lift < rules["min_lift"]:
-            result.update(status="tie", why=f"Vorsprung nur {lift:.0%}, das kann Zufall sein.")
+            result.update(status="tie", why=f"Vorsprung nur {100 * lift:.0f} %, das kann Zufall sein.")
         else:
-            result.update(status="winner", winner=order[0], why=f"{order[0]} liegt bei {metric} {lift:.0%} vorn.")
+            result.update(status="winner", winner=order[0], why=f"{order[0]} liegt {100 * lift:.0f} % vorn ({METRICS[metric]}).")
     return out
 
 

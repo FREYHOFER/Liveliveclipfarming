@@ -1,9 +1,12 @@
 """A/B tests. The rule behind every test: a variant differs from A in exactly one setting."""
 from .captions import STYLES
 from .errors import UsageProblem
-from .scoring import describe, later_entry
-from .text import ends_sentence, headline, sentences, trim_filler
+from .scoring import judge, later_entry
+from .text import ends_sentence, headline, sentences
 
+METRICS = {"hold3": "Anteil über 3 Sekunden", "watch_s": "durchschnittliche Wiedergabedauer",
+           "engagement": "Interaktionen je 1000 Views"}
+OPENING = ("question", "hook_phrase", "number", "address", "contrast", "backref")
 FIELDS = ("start", "end", "style", "title", "motion", "layout", "focus", "cut_pauses")
 MOTIONS, LAYOUTS = ("none", "push", "punch"), ("crop", "fit")
 # metrics: the first one that was entered for every variant decides
@@ -123,7 +126,5 @@ def hypothesis(test, specs):
 
 
 def opening_criteria(spec, cfg):
-    """Criterion values of this variant's opening; learning compares them after an entry test."""
-    said = spec["words"]
-    cut = len(trim_filler(said)) < len(said)
-    return {row["id"]: row["value"] for row in describe(said, cfg, 0, cut)["criteria"]}
+    """Only what the first seconds decide: an entry test must not credit the length that changed along with it."""
+    return {key: found for key, (found, _) in judge(spec["words"], cfg).items() if key in OPENING}
