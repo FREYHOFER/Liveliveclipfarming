@@ -5,6 +5,7 @@ Every clip is rendered twice: A = captions only, B = captions plus animated head
 Everything runs locally; nothing is uploaded or published.
 """
 import argparse
+from datetime import datetime
 import json
 import math
 from pathlib import Path
@@ -258,6 +259,16 @@ def process(source, folder, transcript, minimum=10, maximum=30, top=3):
     return cuts
 
 
+def write_manifest(output, runs):
+    """One file per run listing every exported clip; runs = [(source, folder, cuts), ...]."""
+    entries = [{"clip": f"{folder.name}/{name}", "variant": variant, "hook": cut["headline"],
+                "source": str(source.resolve())}
+               for source, folder, cuts in runs for cut in cuts for variant, name in cut["files"].items()]
+    target = output / f"manifest_{datetime.now():%Y%m%d-%H%M%S-%f}.json"
+    target.write_text(json.dumps(entries, ensure_ascii=False, indent=2), encoding="utf-8")
+    return target
+
+
 def inbox_files(inbox):
     if inbox.is_file():
         return [inbox]
@@ -283,7 +294,7 @@ def main(argv=None):
         tool("ffmpeg"), tool("ffprobe")
     except ValueError as error:
         parser.error(str(error))
-    model, failed = None, 0
+    model, failed, runs = None, 0, []
     for source in files:
         folder = args.output / f"{source.stem}_{source.suffix[1:].lower()}"
         if (folder / "schnittliste.json").exists():
@@ -298,10 +309,13 @@ def main(argv=None):
             (folder / "transcript.json").write_text(
                 json.dumps(transcript, ensure_ascii=False, indent=1), encoding="utf-8")
             cuts = process(source, folder, transcript, args.minimum, args.maximum, args.top)
+            runs.append((source, folder, cuts))
             print(f"ok: {source.name} -> {len(cuts)} clip(s) x A/B in {folder}")
         except Exception as error:  # one broken recording must not stop the inbox
             failed += 1
             print(f"failed: {source.name}: {error}")
+    if runs:
+        print(f"manifest: {write_manifest(args.output, runs)}")
     return 1 if failed else 0
 
 

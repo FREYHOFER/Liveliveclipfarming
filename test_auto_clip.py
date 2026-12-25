@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 
-from auto_clip import captions, headline, join_tokens, process, select, sentences
+from auto_clip import captions, headline, join_tokens, process, select, sentences, write_manifest
 
 
 def speech(text, start=0.0, step=0.4):
@@ -44,6 +44,15 @@ class TestSelection(unittest.TestCase):
         words = join_tokens(tokens)
         self.assertEqual([w["word"] for w in words], ["Die", "E-Mail", "50%"])
         self.assertEqual((words[1]["start"], words[1]["end"]), (1.0, 3.0))
+
+    def test_manifest_lists_each_variant_with_hook_and_source(self):
+        with TemporaryDirectory() as tmp:
+            cut = {"headline": "Warum?", "files": {"A": "clip01_A.mp4", "B": "clip01_B.mp4"}}
+            target = write_manifest(Path(tmp), [(Path("talk.mp4"), Path(tmp) / "talk_mp4", [cut])])
+            entries = json.loads(target.read_text(encoding="utf-8"))
+        self.assertEqual([(e["clip"], e["variant"], e["hook"]) for e in entries],
+                         [("talk_mp4/clip01_A.mp4", "A", "Warum?"), ("talk_mp4/clip01_B.mp4", "B", "Warum?")])
+        self.assertEqual(Path(entries[0]["source"]).name, "talk.mp4")
 
     def test_headline_is_capitalized(self):
         self.assertEqual(headline(speech("warum das? Darum.")), "Warum das?")
