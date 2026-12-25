@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 
-from auto_clip import (captions, headline, highlight, join_tokens, main, process, select, sentences,
+from auto_clip import (captions, font_size, headline, highlight, join_tokens, main, process, select, sentences,
                        write_manifest)
 
 
@@ -76,6 +76,16 @@ class TestSelection(unittest.TestCase):
 
     def test_headline_is_capitalized(self):
         self.assertEqual(headline(speech("warum das? Darum.")), "Warum das?")
+
+    def test_long_words_shrink_instead_of_being_cut_off(self):
+        long = "Donau-Dampfschiff-Fahrtsgesellschaftsbücher?"
+        self.assertEqual(font_size("Warum kauft niemand", 86, 850), 86)
+        self.assertLess(font_size(long, 86, 850), 50)
+        ass = captions(speech(long + " Ja."), 0, 2, long)
+        size = rf"{{\fs{font_size(long, 86, 850)}}}"
+        self.assertIn(size + r"{\c&H00E5FF&", ass)
+        self.assertIn(r"{\r}" + size, ass)
+        self.assertIn(rf"{{\fs{font_size(long, 72, 880)}}}{{\fad", ass)
 
     def test_captions_escape_and_stay_relative(self):
         ass = captions(speech("Hallo {\\b1}Welt", 5), 5, 7, "Titel")

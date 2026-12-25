@@ -124,6 +124,14 @@ def safe(text):
     return text.replace("\\", "/").replace("{", "(").replace("}", ")").replace("\n", " ")
 
 
+def font_size(text, size, width):
+    """libass wraps only at spaces: shrink the font until the longest word fits into width."""
+    def em(word):  # Arial Bold glyph widths per font size, slightly generous
+        return sum(.82 if c in "MWmw%@" else .62 if c.isupper() else .48 for c in word)
+    longest = max((em(word) for word in text.split()), default=0)
+    return size if longest * size <= width else int(width / longest)
+
+
 def headline(words, limit=8):
     first = [w["word"] for w in sentences(words)[0]]
     text = " ".join(first[:limit]).rstrip(".,:;") + (" …" if len(first) > limit else "")
@@ -148,7 +156,7 @@ def captions(words, start, end, title=None, group=3):
 
     if title:
         event(1, 0, min(3.0, end - start), "Title",
-              r"{\fad(120,200)\fscx60\fscy60\t(0,220,\fscx100\fscy100)}" + safe(title))
+              rf"{{\fs{font_size(title, 72, 880)}}}" + r"{\fad(120,200)\fscx60\fscy60\t(0,220,\fscx100\fscy100)}" + safe(title))
     groups, current = [], []
     for word in words:
         if current and (len(current) == group or word["start"] - current[-1]["end"] > 0.6
@@ -160,19 +168,28 @@ def captions(words, start, end, title=None, group=3):
     groups += [current] if current else []
     for g, shown in enumerate(groups):
         limit = groups[g + 1][0]["start"] if g + 1 < len(groups) else end
+        # 850 leaves room for the 112 % highlight inside the 960 px between the margins
+        size = rf"{{\fs{font_size(text_of(shown), 86, 850)}}}"
         for i, word in enumerate(shown):
             a = word["start"] - start
             b = (shown[i + 1]["start"] if i + 1 < len(shown) else min(limit, shown[-1]["end"] + 0.4)) - start
             if b <= a:
                 continue
-            event(0, a, b, "Word", " ".join(
-                r"{\c&H00E5FF&\fscx112\fscy112}" + safe(w["word"]) + r"{\r}" if j == i else safe(w["word"])
+            event(0, a, b, "Word", size + " ".join(
+                r"{\c&H00E5FF&\fscx112\fscy112}" + safe(w["word"]) + r"{\r}" + size if j == i else safe(w["word"])
                 for j, w in enumerate(shown)))
     return "\n".join(lines) + "\n"
 
 
 def tool(name):
     found = shutil.which(name)
+    if not found:
+        try:  # the bundled build, so no manual PATH setup is needed
+            from static_ffmpeg import add_paths
+            add_paths(weak=True)
+            found = shutil.which(name)
+        except ImportError:
+            pass
     if not found:
         raise ValueError(f"{name} not found on PATH")
     return found

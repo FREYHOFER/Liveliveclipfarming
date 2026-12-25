@@ -4,16 +4,23 @@ Aus einem laufenden Livestream entstehen kurze, abspielbare Videos. Wer einen gu
 
 ## Ausführen: Inbox → Hochkant-Clips mit Karaoke-Captions
 
-Einmalig (Windows, Python 3.12):
+Einmalig (Windows, Python 3.12, im Repo-Ordner):
 
     python -m venv .venv
-    .venv\Scripts\activate
-    pip install -r requirements.txt
-    static_ffmpeg_paths
+    .venv\Scripts\python -m pip install -r requirements.txt
 
-`static_ffmpeg_paths` lädt FFmpeg und zeigt den Ordner an. Diesen in den PATH aufnehmen, falls `ffmpeg` nicht schon installiert ist. Dann:
+### Echte Aufnahme → A/B-Export → Manifest
 
-    python auto_clip.py "C:\Pfad\zur\Inbox" schnitt --language de
+1. Die fertige Aufnahme (MP4/MOV/M4V/WebM/MKV mit Ton) nach `inbox\` im Repo-Ordner kopieren (von Git ignoriert, wie `schnitt\`).
+2. Ein Befehl:
+
+        .venv\Scripts\python auto_clip.py inbox schnitt --language de --ab entry
+
+3. Ergebnis: `schnitt\<Name>_<Endung>\clip01_A.mp4` und `clip01_B.mp4` (bis zu drei Paare) sowie `schnitt\manifest_<Zeit>.json`. Jeden Clip ansehen, Text und Namen prüfen, dann selbst entscheiden.
+
+Beim ersten Lauf werden FFmpeg (über `static-ffmpeg`, falls nicht im PATH) und das Whisper-Modell `small` (ca. 484 MB, von Hugging Face) geladen. Bleibt der Modell-Download stehen: vorher `set HF_HUB_DISABLE_XET=1` (PowerShell: `$env:HF_HUB_DISABLE_XET=1`). Für einen neuen Export derselben Aufnahme deren Unterordner in `schnitt\` löschen.
+
+**Stand der Prüfung (25.12.2026):** `small` auf CPU mit einem 24-s-Testvideo (Testbild plus deutsche Windows-Sprachausgabe), `--ab entry`: 42 s Laufzeit für ein A/B-Paar, Frames angesehen. **Ungetestet:** echte Aufnahmen und Stimmen, Nebengeräusche, mehrere Sprecher, lange Aufnahmen und deren Laufzeit, GPU, der mittige Zuschnitt bei Personen. Erkennungsfehler kommen vor (im Test „pücher" statt „bücher"); sehr lange Wörter werden verkleinert dargestellt.
 
 **Input:** ein lokaler Ordner (auch ein per Google Drive für Desktop synchronisierter, offline verfügbarer) mit fertigen Aufnahmen: MP4, MOV, M4V, WebM oder MKV mit Ton, z. B. die aus Sichtfenster gespeicherten Clips. Keine noch wachsenden Dateien.
 
