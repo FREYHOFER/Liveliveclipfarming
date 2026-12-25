@@ -1,6 +1,7 @@
 """posting.md: everything needed to post by hand. This program has no code that could publish anything."""
 from . import typed
 from .manifest import blockers
+from .text import capital
 from .variants import METRICS, TESTS
 
 
@@ -10,7 +11,7 @@ def german(number, digits=1):
 
 def caption_draft(sentences, limit=180):
     """Hook plus what follows, as spoken. The placeholders force a human decision."""
-    hook, rest = sentences[0], ""
+    hook, rest = capital(sentences[0]), ""
     for sentence in sentences[1:]:
         if len(rest) + len(sentence) > limit:
             break

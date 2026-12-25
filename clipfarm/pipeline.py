@@ -15,7 +15,7 @@ import re
 from . import manifest, media, metrics, posting, render, scoring, transcripts, variants
 from .errors import InputProblem, NoAudio, NoSpeech, UsageProblem
 from .posting import german
-from .text import apply_edits, clean, parse_cues, sentences, slug, snap, text_of, to_srt
+from .text import apply_edits, capital, clean, parse_cues, sentences, slug, snap, text_of, to_srt
 
 LONGEST_PATH = 259 if os.name == "nt" else 4000
 
@@ -246,7 +246,7 @@ def export(project, cfg, data, pick=1, span=None, test="style", hypothesis=None,
         file = f"{stem}_{spec['id']}-{short_value(test, spec)}"
         entries.append({
             "id": spec["id"], "metrics_id": f"{name}-{spec['id']}", "control": spec["id"] == "A", "value": spec["value"],
-            "hook": text_of(sentences(spec["words"])[0]), "caption_style": spec["style"], "headline": spec["title"],
+            "hook": capital(text_of(sentences(spec["words"])[0])), "caption_style": spec["style"], "headline": spec["title"],
             "length_s": plan["length"], "pauses_removed_s": plan["removed"], "file": f"{file}.mp4",
             "cover": f"{file}_cover.jpg", "cover_at_s": 0.0, "settings": setting,
             "opening": variants.opening_criteria(spec, cfg), "checks": {}})

@@ -21,6 +21,11 @@ def text_of(words):
     return " ".join(w["word"] for w in words)
 
 
+def capital(text):
+    """A clip may begin in the middle of a spoken sentence ("Ja, also, warum ..."), its text starts at "Warum"."""
+    return text[:1].upper() + text[1:]
+
+
 def norm(word):
     return re.sub(r"\W", "", word.lower())
 
@@ -97,7 +102,7 @@ def headline(words, limit=8, chars=64):
     first = [w["word"] for w in sentences(words)[0]]
     whole = len(first) <= limit or len(" ".join(first)) <= chars
     text = " ".join(first if whole else first[:limit]).rstrip(".,:;") + ("" if whole else " …")
-    return text[:1].upper() + text[1:]
+    return capital(text)
 
 
 def join_tokens(tokens):

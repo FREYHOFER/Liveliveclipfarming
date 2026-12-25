@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 
 from . import captions, media
 from .errors import RenderFailed
-from .text import sentences
+from .text import capital, sentences
 
 FPS = 30
 PAUSE_LEFT = 0.12  # seconds kept on both sides of a removed pause
@@ -43,8 +43,7 @@ def plan(spec, silences, cfg):
     segments = keep(said, spec["start"], spec["end"], silences if spec["cut_pauses"] else [], cfg["style"]["min_pause_s"])
     length = sum(b - a for a, b in segments)
     moved = [w | {"start": on_output(w["start"], segments), "end": on_output(w["end"], segments)} for w in said]
-    first = moved[0]["word"]  # "Ja, also, warum ..." starts at "Warum"
-    moved[0]["word"] = first[:1].upper() + first[1:]
+    moved[0]["word"] = capital(moved[0]["word"])
     beats = [on_output(s[0]["start"], segments) for s in sentences(said)][1:]
     return {"segments": segments, "length": round(length, 3), "words": moved, "beats": beats,
             "removed": round(spec["end"] - spec["start"] - length, 2),

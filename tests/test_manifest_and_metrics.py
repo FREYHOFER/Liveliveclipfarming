@@ -22,7 +22,7 @@ def example(test="style", name="talk-abc123-c01-style", opening=({}, {})):
             "id": s["id"], "metrics_id": f"{name}-{s['id']}", "control": s["id"] == "A", "value": s["value"], "hook": "Hook",
             "length_s": 10.0, "file": f"{s['id']}.mp4", "cover": f"{s['id']}.jpg", "cover_at_s": 1.0,
             "settings": {f: s[f] for f in variants.FIELDS}, "opening": base | opening[i]} for i, s in enumerate(specs)],
-        "post": {"caption": posting.caption_draft(["Warum?", "Darum."]), "hashtags": ["#[THEMA]"]},
+        "post": {"caption": posting.caption_draft(["warum?", "Darum."]), "hashtags": ["#[THEMA]"]},
         "review": manifest.open_review(), "release": {"status": "blocked"}}
 
 
